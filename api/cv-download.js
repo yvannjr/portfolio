@@ -1,5 +1,5 @@
 // Notification (téléphone + e-mail) envoyée à Yvann quand quelqu'un télécharge son CV.
-// L'e-mail part via ntfy vers l'adresse de la variable NOTIFY_EMAIL.
+// Notification via ntfy (variable NTFY_TOPIC), e-mail via FormSubmit (variable NOTIFY_EMAIL).
 // Le canal ntfy est secret : il vient de la variable d'environnement NTFY_TOPIC (réglée sur Vercel),
 // jamais du code, car ce dépôt est public.
 
@@ -32,7 +32,6 @@ module.exports = async (req, res) => {
   }
 
   const topic = process.env.NTFY_TOPIC;
-  if (!topic) return res.status(200).json({ ok: true, notified: false });
 
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
@@ -57,23 +56,37 @@ module.exports = async (req, res) => {
     `Date : ${date}`,
   ].filter(Boolean);
 
-  try {
-    await fetch('https://ntfy.sh/', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        topic,
-        title: name ? `CV téléchargé par ${name}` : 'Ton CV a été téléchargé',
-        message: lines.join('\n'),
-        tags: ['page_facing_up'],
-        priority: 4,
-        ...(process.env.NOTIFY_EMAIL ? { email: process.env.NOTIFY_EMAIL } : {}),
-        ...(email ? { actions: [{ action: 'view', label: 'Répondre', url: `mailto:${email}` }] } : {}),
-      }),
-      signal: AbortSignal.timeout(5000),
-    });
-  } catch {
-    return res.status(200).json({ ok: true, notified: false });
-  }
-  return res.status(200).json({ ok: true, notified: true });
+  const title = name ? `CV téléchargé par ${name}` : 'Ton CV a été téléchargé';
+
+  // 1) Notification sur le téléphone (application ntfy, canal secret)
+  const push = topic ? fetch('https://ntfy.sh/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      topic,
+      title,
+      message: lines.join('\n'),
+      tags: ['page_facing_up'],
+      priority: 4,
+      ...(email ? { actions: [{ action: 'view', label: 'Répondre', url: `mailto:${email}` }] } : {}),
+    }),
+    signal: AbortSignal.timeout(5000),
+  }).then(r => r.ok) : Promise.resolve(false);
+
+  // 2) E-mail (FormSubmit, gratuit, sans compte ; la 1re fois, il faut confirmer l'adresse)
+  const to = process.env.NOTIFY_EMAIL;
+  const mail = to ? fetch(`https://formsubmit.co/ajax/${encodeURIComponent(to)}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      Origin: 'https://yvannzobo.vercel.app',
+      Referer: 'https://yvannzobo.vercel.app/',
+    },
+    body: JSON.stringify({ _subject: title, _template: 'table', _captcha: 'false', Notification: title, Détails: lines.join(' · ') }),
+    signal: AbortSignal.timeout(6000),
+  }).then(r => r.ok) : Promise.resolve(false);
+
+  const [p, m] = await Promise.allSettled([push, mail]);
+  return res.status(200).json({ ok: true, push: p.value === true, email: m.value === true });
 };

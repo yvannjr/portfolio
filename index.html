@@ -2420,7 +2420,6 @@ html.dark footer { background: #05070D; }
 #owner-lock .ol-actions { display:flex; gap:10px; justify-content:flex-end; }
 #owner-lock button { font:inherit; font-size:14px; border-radius:100px; padding:9px 16px; cursor:pointer; border:1.5px solid #d8d3ca; background:#fff; color:#0E0D0B; }
 #owner-lock .ol-ok { background:#F2541B; border-color:#F2541B; color:#fff; font-weight:600; }
-
 </style>
 </head>
 <body>
@@ -2948,11 +2947,11 @@ const defaultData = {
     },
     {
       name: "SeismoDetect",
-      tag: "🌍 Machine Learning · Signal Processing",
-      desc: "Système de détection automatique de séismes par analyse de signaux sismiques avec des modèles ML. Traitement de séries temporelles, extraction de features et classification en temps réel.",
+      tag: "🌍 Machine Learning · Traitement du signal",
+      desc: "Détection automatique de séismes sur de vrais enregistrements sismiques du réseau mondial (EarthScope/IRIS) : filtrage Butterworth, déclencheur STA/LTA, 16 caractéristiques temporelles et spectrales, puis forêt aléatoire. Évalué sur des stations jamais vues : F1 0,871 contre 0,596 pour le STA/LTA seul. Démo en ligne : surveillance « en temps réel » d'un vrai séisme et analyse de vos propres fichiers.",
       theme: "seismo",
       size: "span-7",
-      links: [{ label: "GitHub", type: "primary" }, { label: "Demo", type: "ghost" }]
+      links: [{ label: "Démo", type: "primary", url: "/projets/seismodetect/" }, { label: "Code", type: "ghost", url: "https://github.com/yvannjr/portfolio/tree/main/projets/seismodetect" }]
     },
     {
       name: "Classificateur d'émotions",
@@ -2965,34 +2964,34 @@ const defaultData = {
     {
       name: "Prédicteur de prix immobiliers",
       tag: "ML · Régression",
-      desc: "Pipeline complet de régression : nettoyage de données, feature engineering, comparaison de modèles (Random Forest, XGBoost, SVR). Visualisation des résultats avec Matplotlib.",
+      desc: "Pipeline complet de régression sur 20 640 quartiers californiens : nettoyage, variables géographiques (distances aux villes et à la côte), comparaison en validation croisée de la régression linéaire, du SVR, de la forêt aléatoire et d'XGBoost. XGBoost l'emporte : R² 0,852 sur le test. Graphiques Matplotlib et estimation interactive sur carte.",
       theme: "gold",
       size: "span-4",
-      links: [{ label: "Notebook", type: "primary" }, { label: "GitHub", type: "ghost" }]
+      links: [{ label: "Démo", type: "primary", url: "/projets/immobilier/" }, { label: "Code", type: "ghost", url: "https://github.com/yvannjr/portfolio/tree/main/projets/immobilier" }]
     },
     {
       name: "Vision : Détection de chiffres",
       tag: "Computer Vision · CNN",
-      desc: "Réseau de neurones convolutif entraîné sur MNIST et étendu à des chiffres manuscrits réels. Accuracy 99.1%. Interface web de démonstration.",
+      desc: "Réseau de neurones convolutif (PyTorch) entraîné sur MNIST avec augmentation de données pour lire aussi les chiffres dessinés à la main : 99,64 % de précision sur les 10 000 images de test. Démo web : dessinez un chiffre, le modèle (ONNX) le reconnaît dans le navigateur.",
       theme: "teal",
       size: "span-4",
-      links: [{ label: "Demo", type: "primary" }, { label: "GitHub", type: "ghost" }]
+      links: [{ label: "Démo", type: "primary", url: "/projets/vision-chiffres/" }, { label: "Code", type: "ghost", url: "https://github.com/yvannjr/portfolio/tree/main/projets/vision-chiffres" }]
     },
     {
       name: "Simulateur d'algorithmes",
       tag: "Algorithmique · Visualisation",
-      desc: "Visualisation interactive des algorithmes de tri et de recherche, avec analyse de complexité en temps réel.",
+      desc: "Visualisation pas à pas de 6 algorithmes de tri et de 2 recherches, avec comptage exact des comparaisons et écritures. Course entre algorithmes et mesure empirique de la complexité : l'ajustement confirme O(n²) ou O(n log n) avec R² = 1,000.",
       theme: "blue",
       size: "span-4",
-      links: [{ label: "GitHub", type: "ghost" }]
+      links: [{ label: "Démo", type: "primary", url: "/projets/algorithmes/" }, { label: "Code", type: "ghost", url: "https://github.com/yvannjr/portfolio/tree/main/projets/algorithmes" }]
     },
     {
       name: "Chiffrement César & Vigenère",
-      tag: "Cryptographie · Python",
-      desc: "Implémentation et attaque fréquentielle des chiffrements classiques. Projet académique transformé en outil interactif.",
+      tag: "Cryptographie · Python → JavaScript",
+      desc: "Chiffrement et cassage sans la clé : test du χ² sur les fréquences du français pour César, indice de coïncidence, Kasiski et maximum de vraisemblance pour Vigenère. Banc d'essai intégré : 100 % de clés retrouvées dès 300 lettres de texte.",
       theme: "coral",
       size: "span-4",
-      links: [{ label: "GitHub", type: "ghost" }]
+      links: [{ label: "Démo", type: "primary", url: "/projets/chiffrement/" }, { label: "Code", type: "ghost", url: "https://github.com/yvannjr/portfolio/tree/main/projets/chiffrement" }]
     },
     {
       name: "Portfolio Interactif",
@@ -3040,7 +3039,7 @@ const defaultData = {
 };
 
 // Version check — force refresh if data is outdated
-const DATA_VERSION = "5.6";
+const DATA_VERSION = "5.7";
 const storedVersion = localStorage.getItem('portfolio-version');
 if (storedVersion !== DATA_VERSION) {
   localStorage.removeItem('portfolio-data');
@@ -3760,9 +3759,9 @@ document.querySelectorAll('a, button, .project-card, .skill-category, .timeline-
 // Demo definitions keyed by project name
 const DEMOS = {
   "SeismoDetect": {
-    techs: ["Python","NumPy","scikit-learn","Matplotlib","SciPy","Pandas"],
-    stats: [{v:"94.2%",l:"Accuracy"},{v:"<50ms",l:"Latence"},{v:"3",l:"Modèles"}],
-    links: [{label:"GitHub",type:"primary",url:"https://github.com/"},{label:"Rapport PDF",type:"ghost",url:"#"}],
+    techs: ["Python", "ObsPy", "NumPy", "SciPy", "scikit-learn", "JavaScript"],
+    stats: [{v:"0,871",l:"Score F1"},{v:"0,945",l:"AUC ROC"},{v:"2 618",l:"Fenêtres réelles"}],
+    links: [{label:"Ouvrir la démo",type:"primary",url:"/projets/seismodetect/"},{label:"Code source",type:"ghost",url:"https://github.com/yvannjr/portfolio/tree/main/projets/seismodetect"}],
     render: renderDemoSeismo
   },
   "Classificateur d'émotions": {
@@ -3772,27 +3771,27 @@ const DEMOS = {
     render: renderDemoEmotions
   },
   "Prédicteur de prix immobiliers": {
-    techs: ["Python","XGBoost","Random Forest","scikit-learn","Matplotlib","Seaborn"],
-    stats: [{v:"R²=0.91",l:"Score"},{v:"3",l:"Modèles"},{v:"20k",l:"Lignes"}],
-    links: [{label:"Notebook",type:"primary",url:"#"},{label:"GitHub",type:"ghost",url:"https://github.com/"}],
+    techs: ["Python", "pandas", "scikit-learn", "XGBoost", "Matplotlib", "JavaScript"],
+    stats: [{v:"R² 0,852",l:"Sur le test"},{v:"24 k$",l:"Erreur moyenne"},{v:"4",l:"Modèles comparés"}],
+    links: [{label:"Ouvrir la démo",type:"primary",url:"/projets/immobilier/"},{label:"Code source",type:"ghost",url:"https://github.com/yvannjr/portfolio/tree/main/projets/immobilier"}],
     render: renderDemoImmobilier
   },
   "Vision : Détection de chiffres": {
-    techs: ["Python","TensorFlow","Keras","CNN","OpenCV","MNIST"],
-    stats: [{v:"99.1%",l:"Accuracy"},{v:"5",l:"Couches"},{v:"60k",l:"Images"}],
-    links: [{label:"Demo live",type:"primary",url:"#"},{label:"GitHub",type:"ghost",url:"https://github.com/"}],
+    techs: ["Python", "PyTorch", "CNN", "ONNX", "MNIST", "JavaScript"],
+    stats: [{v:"99,64 %",l:"Précision test"},{v:"36",l:"Erreurs / 10 000"},{v:"550 k",l:"Paramètres"}],
+    links: [{label:"Ouvrir la démo",type:"primary",url:"/projets/vision-chiffres/"},{label:"Code source",type:"ghost",url:"https://github.com/yvannjr/portfolio/tree/main/projets/vision-chiffres"}],
     render: renderDemoCNN
   },
   "Simulateur d'algorithmes": {
-    techs: ["JavaScript","HTML/CSS","Canvas API","Animations"],
-    stats: [{v:"8",l:"Algos"},{v:"O(n²)",l:"→ O(n log n)"},{v:"∞",l:"Itérations"}],
-    links: [{label:"GitHub",type:"primary",url:"https://github.com/"}],
+    techs: ["JavaScript", "Canvas", "Algorithmique", "Complexité"],
+    stats: [{v:"6 + 2",l:"Tris + recherches"},{v:"R² 1,000",l:"Ajustement de complexité"},{v:"180",l:"Cas testés"}],
+    links: [{label:"Ouvrir la démo",type:"primary",url:"/projets/algorithmes/"},{label:"Code source",type:"ghost",url:"https://github.com/yvannjr/portfolio/tree/main/projets/algorithmes"}],
     render: renderDemoAlgo
   },
   "Chiffrement César & Vigenère": {
-    techs: ["Python","Analyse fréquentielle","Cryptographie","CLI"],
-    stats: [{v:"2",l:"Chiffrements"},{v:"26",l:"Décalages"},{v:"100%",l:"Déchiffrement"}],
-    links: [{label:"GitHub",type:"primary",url:"https://github.com/"}],
+    techs: ["Python", "JavaScript", "Statistiques", "Cryptanalyse"],
+    stats: [{v:"100 %",l:"César cassé"},{v:"100 %",l:"Vigenère ≥ 300 lettres"},{v:"4",l:"Méthodes d’attaque"}],
+    links: [{label:"Ouvrir la démo",type:"primary",url:"/projets/chiffrement/"},{label:"Code source",type:"ghost",url:"https://github.com/yvannjr/portfolio/tree/main/projets/chiffrement"}],
     render: renderDemoCrypto
   },
   "Portfolio Interactif": {
@@ -3827,7 +3826,7 @@ function openDemo(idx) {
   // links
   const links = def ? def.links : (p.links||[]);
   document.getElementById('dm-links').innerHTML = links.map(l =>
-    `<a href="${l.url||'#'}" target="${l.url&&l.url!=='#'?'_blank':'_self'}" class="demo-link ${l.type}">${l.label} →</a>`
+    `<a href="${l.url||'#'}" target="${l.url&&l.url!=='#'&&!l.url.startsWith('/')?'_blank':'_self'}" class="demo-link ${l.type}">${l.label} →</a>`
   ).join('');
 
   // preview
@@ -4006,7 +4005,7 @@ function renderDemoImmobilier(el) {
     // R² label
     if(shown > 40) {
       ctx.fillStyle='#F2541B'; ctx.font='bold 13px Syne,sans-serif';
-      ctx.fillText('R² = 0.91', W-90, 40);
+      ctx.fillText('R² = 0,852', W-90, 40);
     }
 
     if(frame < 120) requestAnimationFrame(() => draw(frame+1));
@@ -4024,7 +4023,7 @@ function renderDemoCNN(el) {
       <div id="cnn-digit" style="font-size:100px;line-height:1;width:120px;height:120px;display:flex;align-items:center;justify-content:center;background:var(--surface2);border:1px solid var(--border);border-radius:16px;filter:blur(1.5px) contrast(1.2);">5</div>
       <div style="font-size:10px;color:var(--text3);letter-spacing:0.2em;">PRÉDICTION DU CNN</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;" id="cnn-probs"></div>
-      <div style="font-family:var(--font-display);font-size:13px;color:var(--accent);" id="cnn-result">✓ Chiffre reconnu : <strong>5</strong> (99.1%)</div>
+      <div style="font-family:var(--font-display);font-size:13px;color:var(--accent);" id="cnn-result">✓ Chiffre reconnu : <strong>5</strong></div>
     </div>`;
 
   function showDigit(d) {

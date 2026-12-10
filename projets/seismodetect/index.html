@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SeismoDetect : détection automatique de séismes · Yvann Junior Zobo</title>
+<meta name="description" content="Détection de séismes sur de vrais enregistrements sismiques (EarthScope/IRIS) : filtrage, STA/LTA, 16 caractéristiques et forêt aléatoire, évaluée sur des stations jamais vues.">
+<link rel="stylesheet" href="../commun.css">
+<style>
+  .trace { height: 150px; background: var(--bg2); border-radius: 12px; }
+  .trace.small { height: 90px; }
+  .alert { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; background: var(--bg2); font-weight: 600; transition: background .2s; }
+  .alert.on { background: var(--accent); color: #fff; }
+  .alert .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ok); }
+  .alert.on .dot { background: #fff; }
+  .exlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .exlist button { text-align: left; border: 1.5px solid var(--border); background: #fff; border-radius: 12px; padding: 9px 11px; cursor: pointer; font: 13px var(--sans); }
+  .exlist button.on { border-color: var(--accent); }
+  .exlist small { display: block; color: var(--text3); font-family: var(--mono); font-size: 11px; }
+  .lbl { font: 11px var(--mono); color: var(--text3); margin: 10px 0 4px; }
+  .roc { height: 260px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">Yvann Jr <em>Zobo</em></a>
+  <nav>
+    <a class="btn" href="https://github.com/yvannjr/portfolio/tree/main/projets/seismodetect" target="_blank" rel="noopener">Code source</a>
+    <a class="btn primary" href="/#projects">← Portfolio</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="kicker">// Traitement du signal · Machine learning</div>
+  <h1>Seismo<em>Detect</em></h1>
+  <p class="lead">Détection automatique de séismes sur de <strong>vrais enregistrements</strong> de sismomètres du réseau mondial (données EarthScope / IRIS). La chaîne suit les pratiques des observatoires : filtrage passe-bande, déclencheur STA/LTA, puis 16 caractéristiques temporelles et spectrales classées par une forêt aléatoire. L'évaluation se fait sur des stations que le modèle n'a jamais vues.</p>
+
+  <div class="grid g4 section" id="kpis"></div>
+
+  <div class="tabs">
+    <button class="tab on" data-p="live">Surveillance en temps réel</button>
+    <button class="tab" data-p="ex">Exemples réels</button>
+    <button class="tab" data-p="up">Analyser votre fichier</button>
+    <button class="tab" data-p="eval">Évaluation</button>
+  </div>
+
+  <!-- Temps réel -->
+  <section class="panel on" id="p-live">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <p class="muted" style="margin:0;max-width:640px" id="live-info">Chargement de l'enregistrement…</p>
+        <div class="row">
+          <label class="muted" style="margin:0">Vitesse <select id="speed" style="width:auto;margin:0 0 0 6px"><option value="10">×10</option><option value="20" selected>×20</option><option value="40">×40</option></select></label>
+          <button class="btn primary" id="live-go">▶ Démarrer</button>
+        </div>
+      </div>
+      <div class="alert section" id="alert" style="margin-top:16px"><span class="dot"></span><span id="alert-txt">En attente</span><span class="mono" style="margin-left:auto;font-weight:500" id="clock">00:00</span></div>
+      <div class="lbl">SIGNAL BRUT (composante verticale, 20 échantillons/s)</div><canvas class="trace" id="l-raw"></canvas>
+      <div class="lbl">FILTRÉ 0,5–5 Hz · RAPPORT STA/LTA (seuil 3)</div><canvas class="trace small" id="l-sta"></canvas>
+      <div class="lbl">PROBABILITÉ « SÉISME » DU MODÈLE SUR LA FENÊTRE GLISSANTE DE 60 s</div><canvas class="trace small" id="l-prob"></canvas>
+      <p class="muted" id="live-result"></p>
+    </div>
+  </section>
+
+  <!-- Exemples -->
+  <section class="panel" id="p-ex">
+    <div class="card">
+      <p class="muted" style="margin-top:0">Fenêtres de 60 s enregistrées par des <b>stations de test</b>, jamais utilisées à l'entraînement. Certaines sont volontairement des cas où le modèle se trompe.</p>
+      <div class="exlist" id="exlist"></div>
+    </div>
+    <div class="card section" id="ex-card" style="display:none">
+      <div class="row" style="justify-content:space-between"><h3 id="ex-title" style="margin:0"></h3><span id="ex-verdict"></span></div>
+      <div class="lbl">SIGNAL BRUT</div><canvas class="trace" id="e-raw"></canvas>
+      <div class="lbl">FILTRÉ 0,5–5 Hz</div><canvas class="trace small" id="e-filt"></canvas>
+      <div class="lbl">STA/LTA</div><canvas class="trace small" id="e-sta"></canvas>
+      <div style="overflow-x:auto;margin-top:12px"><table class="t" id="e-feats"></table></div>
+    </div>
+  </section>
+
+  <!-- Upload -->
+  <section class="panel" id="p-up">
+    <div class="card">
+      <p class="muted" style="margin-top:0">Fichier texte ou CSV : une valeur par ligne, ou deux colonnes <span class="mono">temps,valeur</span>. Au moins 60 s de signal (composante verticale). Le signal est rééchantillonné à 20 Hz puis analysé par fenêtres glissantes de 60 s.</p>
+      <div class="row">
+        <input type="file" id="file" accept=".csv,.txt,.dat">
+        <label class="muted" style="margin:0">Fréquence d'échantillonnage (Hz) <input type="number" id="fs" value="20" min="2" max="1000" style="width:90px;display:inline-block"></label>
+        <button class="btn" id="dl-sample">Télécharger un exemple de fichier</button>
+      </div>
+      <div id="up-out" style="display:none">
+        <div class="alert section" id="up-alert" style="margin-top:16px"><span class="dot"></span><span id="up-txt"></span></div>
+        <div class="lbl">SIGNAL</div><canvas class="trace" id="u-raw"></canvas>
+        <div class="lbl">PROBABILITÉ PAR FENÊTRE (pas de 5 s)</div><canvas class="trace small" id="u-prob"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- Évaluation -->
+  <section class="panel" id="p-eval">
+    <div class="grid g2">
+      <div class="card"><h3>Comparaison sur les stations de test</h3><div style="overflow-x:auto"><table class="t" id="ev-table"></table></div><p class="muted" id="ev-note"></p></div>
+      <div class="card"><h3>Courbe ROC de la forêt aléatoire</h3><canvas class="roc" id="roc"></canvas></div>
+      <div class="card"><h3>Rappel selon la magnitude</h3><table class="t" id="ev-mag"></table></div>
+      <div class="card"><h3>Caractéristiques les plus utiles</h3><table class="t" id="ev-imp"></table></div>
+    </div>
+    <div class="card section">
+      <h3>Données et protocole</h3>
+      <ul class="muted" style="font-size:14px;line-height:1.7;margin:0;padding-left:18px">
+        <li><b>Séismes</b> : catalogue USGS, magnitude ≥ 5,5, entre 20° et 90° de la station. Arrivée de l'onde P calculée avec le modèle de Terre IASP91 (TauP), placée au hasard entre 25 et 45 s dans la fenêtre.</li>
+        <li><b>Bruit</b> : fenêtres tirées au hasard, en excluant les 45 minutes qui suivent tout séisme M ≥ 4,5 dans le monde.</li>
+        <li><b>Prétraitement</b> : retrait de tendance, apodisation, Butterworth ordre 4 aller-retour (0,5–5 Hz), rééchantillonnage à 20 Hz avec filtre anti-repliement.</li>
+        <li><b>Validation hors station</b> : les stations sont séparées entre entraînement et test, pour mesurer la généralisation à un capteur inconnu.</li>
+        <li>Le code JavaScript de cette page reproduit exactement les calculs Python (filtre, caractéristiques, forêt), vérifié sur des fenêtres de contrôle.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer class="f"><span>Yvann Junior Zobo · L3 Informatique, UFHB</span><span>Données : EarthScope Consortium (IRIS DMC), catalogue USGS</span></footer>
+</main>
+
+<script src="seismo.js"></script>
+<script>
+const $ = id => document.getElementById(id), S = window.Seismo;
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'p-' + t.dataset.p));
+  if (t.dataset.p === 'eval') drawRoc();
+});
+const pct = v => (v * 100).toFixed(1) + ' %';
+function ctx(cv) { const r = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; cv.width = w * r; cv.height = h * r; const g = cv.getContext('2d'); g.scale(r, r); return { g, w, h }; }
+// Trace une série ; opts : {color, fixed:[min,max], marks:[{x, color, label}], hline, xmax}
+function plot(cv, data, o = {}) {
+  const { g, w, h } = ctx(cv), n = o.xmax || data.length;
+  let lo = o.fixed ? o.fixed[0] : Infinity, hi = o.fixed ? o.fixed[1] : -Infinity;
+  if (!o.fixed) for (const v of data) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  if (hi === lo) hi = lo + 1;
+  const Y = v => h - 6 - (h - 12) * (v - lo) / (hi - lo), X = i => i * w / Math.max(1, n - 1);
+  if (o.hline !== undefined) { g.strokeStyle = 'rgba(194,65,12,.5)'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(0, Y(o.hline)); g.lineTo(w, Y(o.hline)); g.stroke(); g.setLineDash([]); }
+  for (const m of o.marks || []) { g.fillStyle = m.color; g.fillRect(X(m.x) - 1, 0, 2, h); if (m.label) { g.font = '11px JetBrains Mono, monospace'; g.fillText(m.label, Math.min(X(m.x) + 5, w - 120), 13); } }
+  g.strokeStyle = o.color || '#0E0D0B'; g.lineWidth = 1; g.beginPath();
+  const step = Math.max(1, Math.floor(data.length / (w * 2)));
+  for (let i = 0; i < data.length; i += step) { let a = data[i], b = data[i]; for (let k = 1; k < step && i + k < data.length; k++) { a = Math.min(a, data[i + k]); b = Math.max(b, data[i + k]); } if (i === 0) g.moveTo(X(i), Y(a)); g.lineTo(X(i), Y(a)); g.lineTo(X(i), Y(b)); }
+  g.stroke();
+}
+
+let MODEL, RES, DEMO, EX;
+const FS = 20, WIN = 1200;
+Promise.all(['modele.json', 'resultats.json', 'demo.json', 'exemples.json'].map(f => fetch(f).then(r => r.json()))).then(([m, r, d, ex]) => {
+  MODEL = m; RES = r; DEMO = d; EX = ex;
+  const f = r.foret, b = r.stalta_seuil_3;
+  $('kpis').innerHTML = [[f.f1.toFixed(3), 'score F1 du modèle (STA/LTA seul : ' + b.f1.toFixed(3) + ')'], [f.auc.toFixed(3), 'aire sous la courbe ROC'], [pct(f.rappel), 'séismes détectés (rappel)'], [r.n_fenetres.toLocaleString('fr-FR'), `fenêtres réelles · ${r.stations_entrainement.length + r.stations_test.length} stations`]]
+    .map(([v, s]) => `<div class="stat"><b>${v}</b><span>${s}</span></div>`).join('');
+  $('live-info').innerHTML = `Enregistrement réel de 12 minutes de la station <b>${d.station}</b>, commençant le ${new Date(d.start).toLocaleString('fr-FR', { timeZone: 'UTC' })} UTC. Le modèle ne sait pas ce qu'il contient : il analyse en continu une fenêtre glissante de 60 s, comme un système de surveillance.`;
+  plot($('l-raw'), d.data, { xmax: d.data.length, color: '#8A847D' });
+  buildExamples(); buildEval();
+});
+
+/* ── Temps réel ── */
+let liveTimer = null;
+$('live-go').onclick = () => {
+  if (liveTimer) { clearInterval(liveTimer); liveTimer = null; $('live-go').textContent = '▶ Reprendre'; return; }
+  const d = DEMO, N = d.data.length; let t = window._liveT && window._liveT < N ? window._liveT : WIN;
+  const probs = window._liveP && t > WIN ? window._liveP : new Array(N).fill(NaN); let first = window._liveFirst ?? null;
+  const filt = S.preprocess(d.data, MODEL.sos), staAll = S.staLta(filt, FS, MODEL.config.sta, MODEL.config.lta);
+  $('live-go').textContent = '⏸ Pause';
+  liveTimer = setInterval(() => {
+    t = Math.min(N, t + Math.round(+$('speed').value * FS * 0.25));
+    const r = S.analyse(d.data.slice(t - WIN, t), MODEL);
+    for (let k = t - Math.round(+$('speed').value * FS * 0.25); k < t; k++) probs[k] = r.proba;
+    const on = r.proba >= 0.5;
+    if (on && first === null) first = t / FS;
+    $('alert').classList.toggle('on', on);
+    $('alert-txt').textContent = on ? `Séisme détecté — probabilité ${pct(r.proba)}` : `Calme — probabilité de séisme ${pct(r.proba)}` + (first !== null ? ` · alerte déclenchée à ${fmtT(first)}` : '');
+    const s = Math.floor(t / FS); $('clock').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    const marks = [{ x: t - WIN, color: 'rgba(242,84,27,.35)' }, { x: t, color: 'rgba(242,84,27,.35)' }];
+    plot($('l-raw'), d.data.slice(0, t), { xmax: N, marks });
+    plot($('l-sta'), Array.from(staAll.slice(0, t)), { xmax: N, fixed: [0, Math.max(6, ...staAll)], hline: 3, color: '#0E0D0B' });
+    plot($('l-prob'), probs.slice(0, t).map(v => Number.isNaN(v) ? 0 : v), { xmax: N, fixed: [0, 1], hline: 0.5, color: '#F2541B' });
+    window._liveT = t; window._liveP = probs; window._liveFirst = first;
+    if (t >= N) {
+      clearInterval(liveTimer); liveTimer = null; $('live-go').textContent = '↺ Rejouer'; window._liveT = 0; window._liveFirst = null;
+      const pm = [{ x: d.p_arrival_s * FS, color: '#15803D', label: 'onde P (catalogue)' }];
+      plot($('l-raw'), d.data, { xmax: N, marks: pm, color: '#0E0D0B' });
+      $('live-result').innerHTML = `Vérité (révélée après coup) : séisme de magnitude <b>${d.mag}</b> (${d.region || 'région inconnue'}), à ${d.dist}° de la station ; onde P attendue à <b>${fmtT(d.p_arrival_s)}</b>. ` +
+        (first !== null ? `Première alerte du modèle à <b>${fmtT(first)}</b>, soit ${Math.round(first - d.p_arrival_s)} s après l'arrivée de l'onde P (la fenêtre doit d'abord contenir assez de signal).` : `Le modèle n'a pas déclenché d'alerte.`);
+    }
+  }, 250);
+};
+const fmtT = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+
+/* ── Exemples ── */
+function buildExamples() {
+  $('exlist').innerHTML = EX.map((e, i) => `<button data-i="${i}">Fenêtre ${i + 1}<small>${e.station} · ${e.debut.slice(0, 10)}</small></button>`).join('');
+  $('exlist').onclick = ev => { const b = ev.target.closest('button'); if (b) showExample(+b.dataset.i, b); };
+}
+function showExample(i, btn) {
+  document.querySelectorAll('#exlist button').forEach(b => b.classList.toggle('on', b === btn));
+  const e = EX[i], raw = e.data.map(v => v * e.echelle), r = S.analyse(raw, MODEL), pred = r.proba >= 0.5, ok = pred === !!e.label;
+  $('ex-card').style.display = '';
+  $('ex-title').textContent = `${e.station} · ${e.debut.replace('T', ' ').slice(0, 19)} UTC`;
+  $('ex-verdict').innerHTML = `<span class="pill ${pred ? 'hot' : ''}">modèle : ${pred ? 'séisme' : 'bruit'} (${pct(r.proba)})</span> <span class="pill ${ok ? 'ok' : 'ko'}">${ok ? 'correct' : 'erreur'} · vérité : ${e.label ? `séisme M${e.mag} à ${e.dist}°` : 'bruit'}</span>`;
+  const marks = e.label ? [{ x: e.p_offset * FS, color: '#15803D', label: 'onde P (catalogue)' }] : [];
+  plot($('e-raw'), raw, { marks }); plot($('e-filt'), Array.from(r.filtered), { marks, color: '#C2410C' });
+  plot($('e-sta'), Array.from(r.ratio), { hline: 3, marks });
+  const NAMES = { stalta_max: 'STA/LTA maximal', stalta_mean: 'STA/LTA moyen', stalta_above3_s: 'durée STA/LTA > 3 (s)', kurtosis: 'kurtosis', skewness_abs: '|asymétrie|', peak_to_rms: 'pic / RMS', energy_ratio_max: 'énergie max / médiane (5 s)', env_rise_s: 'montée de l\'enveloppe (s)', zcr: 'passages par zéro (/s)', spec_centroid: 'centroïde spectral (Hz)', spec_bandwidth: 'largeur spectrale (Hz)', dom_freq: 'fréquence dominante (Hz)', ratio_05_1: 'énergie 0,5–1 Hz', ratio_1_2: 'énergie 1–2 Hz', ratio_2_5: 'énergie 2–5 Hz', spec_flatness: 'platitude spectrale' };
+  $('e-feats').innerHTML = '<tr>' + MODEL.features.slice(0, 8).map(f => `<th>${NAMES[f]}</th>`).join('') + '</tr><tr>' + r.features.slice(0, 8).map(v => `<td class="n">${v.toFixed(2)}</td>`).join('') + '</tr><tr>' + MODEL.features.slice(8).map(f => `<th>${NAMES[f]}</th>`).join('') + '</tr><tr>' + r.features.slice(8).map(v => `<td class="n">${v.toFixed(2)}</td>`).join('') + '</tr>';
+}
+
+/* ── Upload ── */
+function resample(x, fs) {
+  if (Math.abs(fs - FS) < 1e-9) return x;
+  let y = x;
+  if (fs > FS) { const k = Math.max(1, Math.round(fs / FS / 2)); const c = [0]; for (const v of x) c.push(c[c.length - 1] + v); y = x.map((_, i) => { const a = Math.max(0, i - k), b = Math.min(x.length, i + k + 1); return (c[b] - c[a]) / (b - a); }); }
+  const n = Math.floor((x.length - 1) * FS / fs) + 1, out = new Array(n);
+  for (let i = 0; i < n; i++) { const p = i * fs / FS, j = Math.floor(p), f = p - j; out[i] = j + 1 < y.length ? y[j] * (1 - f) + y[j + 1] * f : y[j]; }
+  return out;
+}
+function analyseSeries(x, fs) {
+  const y = resample(x, fs);
+  if (y.length < WIN) { $('up-out').style.display = ''; $('up-txt').textContent = `Signal trop court : ${(y.length / FS).toFixed(0)} s (60 s minimum).`; return; }
+  const probs = [], step = 5 * FS;
+  for (let s = 0; s + WIN <= y.length; s += step) probs.push({ s, p: S.analyse(y.slice(s, s + WIN), MODEL).proba });
+  const best = probs.reduce((a, b) => b.p > a.p ? b : a), det = best.p >= .5;
+  $('up-out').style.display = '';
+  $('up-alert').classList.toggle('on', det);
+  $('up-txt').textContent = det ? `Séisme détecté : probabilité maximale ${pct(best.p)} sur la fenêtre ${fmtT(best.s / FS)} – ${fmtT(best.s / FS + 60)}` : `Aucun séisme détecté (probabilité maximale ${pct(best.p)}) sur ${probs.length} fenêtres`;
+  plot($('u-raw'), y, { marks: det ? [{ x: best.s, color: 'rgba(242,84,27,.5)' }, { x: best.s + WIN, color: 'rgba(242,84,27,.5)' }] : [] });
+  const curve = new Array(y.length).fill(0); probs.forEach(({ s, p }) => { for (let k = s + WIN - step; k < Math.min(y.length, s + WIN); k++) curve[k] = p; });
+  plot($('u-prob'), curve, { fixed: [0, 1], hline: .5, color: '#F2541B' });
+}
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const lines = (await f.text()).split(/\r?\n/).map(l => l.trim()).filter(l => l && !/^[a-zA-Z#]/.test(l));
+  const rows = lines.map(l => l.split(/[,;\t ]+/).map(Number)), two = rows[0] && rows[0].length >= 2;
+  let x = rows.map(r => two ? r[1] : r[0]).filter(Number.isFinite), fs = +$('fs').value;
+  if (two && rows.length > 2) { const dt = (rows[rows.length - 1][0] - rows[0][0]) / (rows.length - 1); if (dt > 0) { fs = Math.round(1 / dt * 1000) / 1000; $('fs').value = fs; } }
+  analyseSeries(x, fs);
+};
+$('dl-sample').onclick = () => {
+  const e = EX.find(x => x.label === 1) || EX[0], raw = e.data.map(v => v * e.echelle);
+  const txt = 'temps_s,valeur\n' + raw.map((v, i) => `${(i / FS).toFixed(2)},${v.toFixed(3)}`).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv' })); a.download = `seisme_${e.station}.csv`; a.click();
+};
+
+/* ── Évaluation ── */
+function buildEval() {
+  const r = RES, rows = [['Déclencheur STA/LTA (seuil 3,0)', r.stalta_seuil_3], [`STA/LTA (seuil optimisé ${r.stalta_seuil_optimise.seuil.toFixed(2)})`, r.stalta_seuil_optimise], ['Gradient boosting', r.gradient_boosting], ['Forêt aléatoire (modèle déployé)', r.foret]];
+  $('ev-table').innerHTML = '<tr><th>Méthode</th><th>Précision</th><th>Rappel</th><th>F1</th><th>AUC</th></tr>' + rows.map(([n, m]) =>
+    `<tr><td>${n.includes('déployé') ? '<b>' + n + '</b>' : n}</td><td class="n">${m.precision.toFixed(3)}</td><td class="n">${m.rappel.toFixed(3)}</td><td class="n">${m.f1.toFixed(3)}</td><td class="n">${m.auc.toFixed(3)}</td></tr>`).join('');
+  const cm = r.foret.matrice;
+  $('ev-note').innerHTML = `${r.n_test.toLocaleString('fr-FR')} fenêtres de test issues de ${r.stations_test.length} stations jamais vues (${r.stations_test.join(', ')}). Forêt aléatoire : ${cm[1][1]} séismes détectés, ${cm[1][0]} manqués, ${cm[0][1]} fausses alarmes sur ${cm[0][0] + cm[0][1]} fenêtres de bruit.`;
+  $('ev-mag').innerHTML = '<tr><th>Magnitude</th><th>Fenêtres</th><th>Modèle</th><th>STA/LTA</th></tr>' + r.par_magnitude.map(m => `<tr><td>${m.magnitude}</td><td class="n">${m.n}</td><td class="n">${pct(m.rappel_ml)}</td><td class="n">${pct(m.rappel_stalta)}</td></tr>`).join('');
+  $('ev-imp').innerHTML = r.importance.slice(0, 6).map(i => `<tr><td class="mono">${i.variable}</td><td class="n">${pct(i.importance)}</td></tr>`).join('');
+}
+function drawRoc() {
+  if (!RES) return;
+  const { g, w, h } = ctx($('roc')), p = 34, s = Math.min(w, h) - p - 10, X = v => p + v * s, Y = v => h - p - v * s + (h - p - s - 10) * 0;
+  g.strokeStyle = '#D6D1C8'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(1), Y(1)); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = '#8A847D'; g.strokeRect(X(0), Y(1), s, s);
+  const { fpr, tpr } = RES.roc; g.strokeStyle = '#F2541B'; g.lineWidth = 2.5; g.beginPath(); fpr.forEach((f, i) => i ? g.lineTo(X(f), Y(tpr[i])) : g.moveTo(X(f), Y(tpr[i]))); g.stroke();
+  g.font = '11px JetBrains Mono, monospace'; g.fillStyle = '#8A847D'; g.fillText('taux de fausses alarmes →', X(0), h - 10);
+  g.save(); g.translate(12, Y(0)); g.rotate(-Math.PI / 2); g.fillText('taux de détection →', 0, 0); g.restore();
+  g.fillStyle = '#C2410C'; g.fillText('AUC = ' + RES.foret.auc.toFixed(3), X(0.55), Y(0.15));
+}
+addEventListener('resize', () => { if (document.querySelector('#p-eval.on')) drawRoc(); });
+</script>
+</body>
+</html>

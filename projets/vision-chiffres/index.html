@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vision : reconnaissance de chiffres manuscrits · Yvann Junior Zobo</title>
+<meta name="description" content="Réseau convolutif PyTorch entraîné sur MNIST, exécuté dans le navigateur : dessinez un chiffre, le modèle le reconnaît.">
+<link rel="stylesheet" href="../commun.css">
+<style>
+  .pad { position: relative; width: 100%; max-width: 340px; aspect-ratio: 1; }
+  #draw { width: 100%; height: 100%; background: #0E0D0B; border-radius: 16px; touch-action: none; cursor: crosshair; }
+  .pad .hint { position: absolute; inset: 0; display: grid; place-items: center; color: #8A847D; font-size: 14px; pointer-events: none; }
+  #seen { width: 112px; height: 112px; image-rendering: pixelated; border-radius: 10px; background: #000; }
+  .guess { font-size: 96px; font-weight: 800; line-height: 1; color: var(--accent); }
+  .probs div { display: grid; grid-template-columns: 18px 1fr 52px; gap: 10px; align-items: center; font: 13px var(--mono); margin: 5px 0; }
+  .probs .track { height: 12px; background: var(--bg2); border-radius: 6px; overflow: hidden; }
+  .probs .track i { display: block; height: 100%; background: var(--text); border-radius: 6px; transition: width .15s; }
+  .probs .top .track i { background: var(--accent); }
+  .cm td { width: 34px; height: 30px; text-align: center; font: 11px var(--mono); }
+  .cm th { font: 600 11px var(--mono); color: var(--text3); padding: 4px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">Yvann Jr <em>Zobo</em></a>
+  <nav>
+    <a class="btn" href="https://github.com/yvannjr/portfolio/tree/main/projets/vision-chiffres" target="_blank" rel="noopener">Code source</a>
+    <a class="btn primary" href="/#projects">← Portfolio</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="kicker">// Deep learning · Vision par ordinateur</div>
+  <h1>Vision : détection de <em>chiffres</em></h1>
+  <p class="lead">Un réseau de neurones convolutif entraîné avec PyTorch sur les 60 000 images de MNIST, avec des déformations aléatoires pour bien lire aussi l'écriture à la souris ou au doigt. Le modèle tourne directement dans votre navigateur (ONNX) : dessinez un chiffre.</p>
+
+  <div class="grid g4 section" id="kpis"></div>
+
+  <div class="grid section" style="grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); align-items:start" id="demo">
+    <div class="card">
+      <h3>1. Dessinez un chiffre (0 à 9)</h3>
+      <div class="pad"><canvas id="draw" width="280" height="280"></canvas><div class="hint" id="hint">Dessinez ici</div></div>
+      <div class="row" style="margin-top:12px"><button class="btn primary" id="clear">Effacer</button><span class="muted" id="status">Chargement du modèle…</span></div>
+    </div>
+    <div class="card">
+      <h3>2. Ce que voit le réseau</h3>
+      <p class="muted" style="margin-top:0">Comme pour MNIST : le chiffre est recadré, réduit à 20 × 20 pixels, puis centré par son centre de masse dans une image 28 × 28.</p>
+      <canvas id="seen" width="28" height="28"></canvas>
+      <div class="guess" id="guess" style="margin-top:14px">?</div>
+      <div class="muted" id="conf"></div>
+    </div>
+    <div class="card">
+      <h3>3. Probabilités</h3>
+      <div class="probs" id="probs"></div>
+    </div>
+  </div>
+
+  <div class="grid g2 section">
+    <div class="card">
+      <h3>Matrice de confusion sur les 10 000 images de test</h3>
+      <p class="muted" style="margin-top:0">Ligne : vrai chiffre. Colonne : chiffre prédit. Hors diagonale : les erreurs.</p>
+      <div style="overflow-x:auto"><table class="cm" id="cm"></table></div>
+    </div>
+    <div class="card">
+      <h3>Architecture et entraînement</h3>
+      <ul class="muted" style="font-size:14px;line-height:1.7;margin:0;padding-left:18px">
+        <li>2 blocs (Conv 3×3 → BatchNorm → ReLU) ×2 + MaxPool, puis Conv 128 et une couche dense de 128 neurones avec Dropout.</li>
+        <li><b id="params"></b> paramètres, optimiseur AdamW, taux d'apprentissage « one-cycle », lissage des étiquettes.</li>
+        <li>Augmentation : rotations ±12°, translations, zooms, cisaillement et épaississement du trait.</li>
+        <li>Évaluation sur le jeu de test officiel MNIST, jamais vu pendant l'entraînement.</li>
+      </ul>
+      <h3 style="margin-top:18px">Confusions les plus fréquentes</h3>
+      <div id="conf-list" class="muted"></div>
+      <canvas id="hist" style="height:150px;margin-top:14px"></canvas>
+    </div>
+  </div>
+
+  <footer class="f"><span>Yvann Junior Zobo · L3 Informatique, UFHB</span><span>Inférence locale avec onnxruntime-web : aucune image n'est envoyée.</span></footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const cv = $('draw'), g = cv.getContext('2d');
+let session, drawing = false, last = null, timer = null;
+function clearPad() { g.fillStyle = '#000'; g.fillRect(0, 0, 280, 280); $('hint').style.display = ''; $('guess').textContent = '?'; $('conf').textContent = ''; renderProbs(null); $('seen').getContext('2d').clearRect(0, 0, 28, 28); }
+function pos(e) { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) * 280 / b.width, (e.clientY - b.top) * 280 / b.height]; }
+cv.onpointerdown = e => { drawing = true; last = pos(e); cv.setPointerCapture(e.pointerId); $('hint').style.display = 'none'; stroke(last); };
+cv.onpointermove = e => { if (drawing) stroke(pos(e)); };
+cv.onpointerup = cv.onpointercancel = () => { drawing = false; last = null; predict(); };
+function stroke(p) {
+  g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = 20; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(last[0], last[1]); g.lineTo(p[0], p[1]); g.stroke(); last = p;
+  clearTimeout(timer); timer = setTimeout(predict, 60);
+}
+$('clear').onclick = clearPad;
+
+// Prétraitement MNIST : boîte englobante → 20×20 en conservant le ratio → centre de masse au centre d'une image 28×28
+function toMnist() {
+  const src = g.getImageData(0, 0, 280, 280).data;
+  let x0 = 280, y0 = 280, x1 = -1, y1 = -1;
+  for (let y = 0; y < 280; y++) for (let x = 0; x < 280; x++) if (src[(y * 280 + x) * 4] > 30) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (x1 < 0) return null;
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, s = 20 / Math.max(w, h), nw = Math.max(1, Math.round(w * s)), nh = Math.max(1, Math.round(h * s));
+  const tmp = document.createElement('canvas'); tmp.width = nw; tmp.height = nh;
+  const tg = tmp.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(cv, x0, y0, w, h, 0, 0, nw, nh);
+  const small = tg.getImageData(0, 0, nw, nh).data;
+  let m = 0, cx = 0, cy = 0;
+  for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) { const v = small[(y * nw + x) * 4]; m += v; cx += x * v; cy += y * v; }
+  const ox = Math.round(14 - cx / m), oy = Math.round(14 - cy / m), img = new Float32Array(784);
+  for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) {
+    const X = x + ox, Y = y + oy; if (X >= 0 && X < 28 && Y >= 0 && Y < 28) img[Y * 28 + X] = small[(y * nw + x) * 4] / 255;
+  }
+  return img;
+}
+function renderProbs(p) {
+  const best = p ? p.indexOf(Math.max(...p)) : -1;
+  $('probs').innerHTML = Array.from({ length: 10 }, (_, d) => `<div class="${d === best ? 'top' : ''}"><b>${d}</b><span class="track"><i style="width:${p ? p[d] * 100 : 0}%"></i></span><span style="text-align:right">${p ? (p[d] * 100).toFixed(1) : '0.0'} %</span></div>`).join('');
+}
+async function predict() {
+  if (!session) return;
+  const img = toMnist(); if (!img) return;
+  const sg = $('seen').getContext('2d'), id = sg.createImageData(28, 28);
+  img.forEach((v, i) => { id.data.set([v * 255, v * 255, v * 255, 255], i * 4); }); sg.putImageData(id, 0, 0);
+  const norm = img.map(v => (v - 0.1307) / 0.3081);
+  const out = await session.run({ image: new ort.Tensor('float32', norm, [1, 1, 28, 28]) });
+  const z = Array.from(out.logits.data), mx = Math.max(...z), e = z.map(v => Math.exp(v - mx)), s = e.reduce((a, b) => a + b), p = e.map(v => v / s);
+  const best = p.indexOf(Math.max(...p));
+  $('guess').textContent = best; $('conf').textContent = `confiance : ${(p[best] * 100).toFixed(1)} %`; renderProbs(p);
+}
+
+ort.env.wasm.numThreads = 1;
+ort.InferenceSession.create('modele.onnx').then(s => { session = s; $('status').textContent = 'Modèle prêt'; });
+clearPad();
+
+fetch('metriques.json').then(r => r.json()).then(m => {
+  const last = m.historique[m.historique.length - 1];
+  $('kpis').innerHTML = [[(m.precision * 100).toFixed(2) + ' %', 'précision sur 10 000 images de test'], [m.erreurs, 'erreurs sur 10 000'], [m.historique.length, 'époques d\'entraînement'], [(m.parametres / 1000).toFixed(0) + ' k', 'paramètres du réseau']]
+    .map(([b, s]) => `<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+  $('params').textContent = m.parametres.toLocaleString('fr-FR');
+  const cm = m.matrice_confusion, mx = Math.max(...cm.flatMap((r, i) => r.filter((_, j) => j !== i)));
+  $('cm').innerHTML = '<tr><th></th>' + cm.map((_, j) => `<th>${j}</th>`).join('') + '</tr>' + cm.map((r, i) => `<tr><th>${i}</th>` + r.map((v, j) => {
+    const bg = i === j ? 'rgba(21,128,61,.14)' : v ? `rgba(242,84,27,${0.12 + 0.7 * v / mx})` : 'transparent';
+    return `<td style="background:${bg};color:${i !== j && v / mx > .5 ? '#fff' : 'inherit'}">${v}</td>`;
+  }).join('') + '</tr>').join('');
+  $('conf-list').innerHTML = m.confusions_frequentes.map(c => `un <b>${c.vrai}</b> lu comme <b>${c.predit}</b> : ${c.nombre} fois`).join('<br>');
+  const h = $('hist'), r = devicePixelRatio || 1, W = h.clientWidth, H = h.clientHeight; h.width = W * r; h.height = H * r;
+  const hg = h.getContext('2d'); hg.scale(r, r);
+  const accs = m.historique.map(e => e.test_accuracy), lo = Math.min(...accs) - .002, hi = 1;
+  hg.strokeStyle = '#F2541B'; hg.lineWidth = 2; hg.beginPath();
+  accs.forEach((a, i) => { const x = 30 + i * (W - 50) / (accs.length - 1), y = 10 + (H - 34) * (hi - a) / (hi - lo); i ? hg.lineTo(x, y) : hg.moveTo(x, y); });
+  hg.stroke(); hg.font = '11px JetBrains Mono, monospace'; hg.fillStyle = '#8A847D';
+  hg.fillText('précision test par époque : ' + accs.map(a => (a * 100).toFixed(2)).join(' → ') + ' %', 4, H - 6);
+});
+</script>
+</body>
+</html>

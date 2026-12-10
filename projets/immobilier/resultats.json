@@ -1,0 +1,88 @@
+{
+ "nettoyage": {
+  "initial": 20640,
+  "prix_plafonnes_retires": 992,
+  "aberrants_retires": 103,
+  "final": 19545
+ },
+ "validation_croisee": [
+  {
+   "modele": "Régression linéaire",
+   "rmse": 0.5699789752755468,
+   "rmse_std": 0.00704383877839731,
+   "mae": 0.4177894036808868,
+   "r2": 0.6576408437933833,
+   "secondes": 0.3
+  },
+  {
+   "modele": "SVR (noyau RBF)",
+   "rmse": 0.4526094946247897,
+   "rmse_std": 0.005408988669237664,
+   "mae": 0.2993128691648753,
+   "r2": 0.7841276816640419,
+   "secondes": 88.5
+  },
+  {
+   "modele": "Forêt aléatoire",
+   "rmse": 0.4146045726465751,
+   "rmse_std": 0.0081480439592867,
+   "mae": 0.27262893988013726,
+   "r2": 0.8188209468898385,
+   "secondes": 53.7
+  },
+  {
+   "modele": "XGBoost",
+   "rmse": 0.3811901926994324,
+   "rmse_std": 0.007571982768277171,
+   "mae": 0.24859174191951752,
+   "r2": 0.8468440890312194,
+   "secondes": 71.5
+  }
+ ],
+ "test": {
+  "modele": "XGBoost",
+  "rmse": 0.36946707121835404,
+  "mae": 0.23898160457611084,
+  "r2": 0.8518139719963074,
+  "n_test": 3909,
+  "erreur_mediane_pct": 9.006202784398349
+ },
+ "meilleur": "XGBoost",
+ "importance": {
+  "dist_cote": 0.2078,
+  "revenu_median": 0.1852,
+  "rotation_45": 0.1053,
+  "log_revenu": 0.0983,
+  "habitants_par_foyer": 0.0635,
+  "dist_sacramento": 0.0433,
+  "dist_grande_ville": 0.0402,
+  "dist_san_francisco": 0.0401,
+  "dist_los_angeles": 0.0378,
+  "longitude": 0.0324,
+  "dist_san_diego": 0.0304,
+  "chambres_par_piece": 0.0304,
+  "latitude": 0.0274,
+  "age_logement": 0.0242,
+  "pieces_par_foyer": 0.0209,
+  "population": 0.0129
+ },
+ "medianes": {
+  "revenu_median": 3.45,
+  "log_revenu": 1.4929040961781488,
+  "age_logement": 28.0,
+  "pieces_par_foyer": 5.181032290872108,
+  "chambres_par_piece": 0.20455393803658078,
+  "habitants_par_foyer": 2.8388349514563105,
+  "population": 1182.0,
+  "latitude": 34.27,
+  "longitude": -118.49,
+  "dist_los_angeles": 176.1246449748063,
+  "dist_san_francisco": 524.4079191444761,
+  "dist_san_diego": 219.0967957734874,
+  "dist_sacramento": 548.2554183269738,
+  "dist_grande_ville": 39.4986351885292,
+  "dist_cote": 41.184649277283896,
+  "rotation_45": -84.16
+ },
+ "export": "XGBoost"
+}

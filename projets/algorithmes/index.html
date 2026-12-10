@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulateur d'algorithmes de tri et de recherche · Yvann Junior Zobo</title>
+<meta name="description" content="Visualisez pas à pas 6 algorithmes de tri et 2 de recherche, comptez leurs opérations et mesurez leur complexité réelle.">
+<link rel="stylesheet" href="../commun.css">
+<style>
+  .stage { height: 300px; background: var(--bg2); border-radius: 14px; }
+  .race canvas { height: 120px; background: var(--bg2); border-radius: 12px; }
+  .race .lab { display: flex; justify-content: space-between; font-size: 13px; margin: 10px 0 6px; }
+  .cx { height: 300px; }
+  .counters .stat b { font-family: var(--mono); font-size: 22px; }
+  .sbox { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
+  .sbox span { font: 12px var(--mono); width: 38px; text-align: center; padding: 6px 0; border-radius: 8px; background: var(--bg2); color: var(--text2); transition: background .15s; }
+  .sbox span.out { opacity: .3; }
+  .sbox span.mid { background: #FFE4D6; color: var(--accent2); font-weight: 600; }
+  .sbox span.cmp { background: var(--text); color: #fff; }
+  .sbox span.hit { background: var(--ok); color: #fff; }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">Yvann Jr <em>Zobo</em></a>
+  <nav>
+    <a class="btn" href="https://github.com/yvannjr/portfolio/tree/main/projets/algorithmes" target="_blank" rel="noopener">Code source</a>
+    <a class="btn primary" href="/#projects">← Portfolio</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="kicker">// Algorithmique · Visualisation</div>
+  <h1>Simulateur d'<em>algorithmes</em></h1>
+  <p class="lead">Six tris et deux recherches, animés opération par opération. Chaque comparaison et chaque écriture est comptée, puis la complexité est <strong>mesurée</strong> sur des tableaux de plus en plus grands et comparée à la théorie.</p>
+
+  <div class="tabs">
+    <button class="tab on" data-p="viz">Visualiser un tri</button>
+    <button class="tab" data-p="race">Course de tris</button>
+    <button class="tab" data-p="cx">Complexité mesurée</button>
+    <button class="tab" data-p="search">Recherche</button>
+  </div>
+
+  <!-- Visualiser -->
+  <section class="panel on" id="p-viz">
+    <div class="grid" style="grid-template-columns: minmax(0,1fr) 280px; align-items:start">
+      <div class="card"><canvas class="stage" id="v-cv"></canvas></div>
+      <div class="card">
+        <label class="f">Algorithme<select id="v-algo"></select></label>
+        <label class="f">Données<select id="v-kind"><option value="random">Aléatoires</option><option value="nearly">Presque triées</option><option value="reversed">Inversées</option><option value="few">Peu de valeurs distinctes</option></select></label>
+        <label class="f">Taille : <span id="v-nlab">60</span><input type="range" id="v-n" min="8" max="200" value="60"></label>
+        <label class="f">Vitesse<input type="range" id="v-speed" min="1" max="100" value="55"></label>
+        <div class="row"><button class="btn primary" id="v-play">▶ Lancer</button><button class="btn" id="v-step">Pas à pas</button><button class="btn" id="v-new">Nouveau</button></div>
+      </div>
+    </div>
+    <div class="grid g4 counters section">
+      <div class="stat"><b id="v-cmp">0</b><span>comparaisons</span></div>
+      <div class="stat"><b id="v-w">0</b><span>écritures en mémoire</span></div>
+      <div class="stat"><b id="v-cplx">—</b><span>complexité moyenne</span></div>
+      <div class="stat"><b id="v-mem">—</b><span>mémoire · stable ?</span></div>
+    </div>
+  </section>
+
+  <!-- Course -->
+  <section class="panel" id="p-race">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <p class="muted" style="margin:0">Les six tris reçoivent <strong>le même tableau</strong> et avancent au même rythme d'opérations : on voit qui termine en premier.</p>
+        <div class="row"><select id="r-kind" style="width:auto;margin:0"><option value="random">Aléatoires</option><option value="nearly">Presque triées</option><option value="reversed">Inversées</option></select><button class="btn primary" id="r-go">▶ Lancer la course</button></div>
+      </div>
+      <div class="grid g3 race section" id="r-grid" style="margin-top:14px"></div>
+    </div>
+  </section>
+
+  <!-- Complexité -->
+  <section class="panel" id="p-cx">
+    <div class="grid" style="grid-template-columns: minmax(0,1fr) 320px; align-items:start">
+      <div class="card"><canvas class="cx" id="c-cv"></canvas><p class="muted" id="c-legend"></p></div>
+      <div class="card">
+        <p class="muted" style="margin-top:0">Pour n = 100 à 3 200, on compte les comparaisons réelles (moyenne de 3 tableaux aléatoires), puis on ajuste les modèles c·n² et c·n·log₂n par moindres carrés.</p>
+        <button class="btn primary" id="c-go">Mesurer</button>
+        <div style="overflow-x:auto;margin-top:14px"><table class="t" id="c-table"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Recherche -->
+  <section class="panel" id="p-search">
+    <div class="card">
+      <div class="row">
+        <label class="f" style="margin:0">Valeur cherchée <input type="number" id="s-x" value="37" style="width:110px"></label>
+        <button class="btn primary" id="s-go">Comparer les deux recherches</button>
+      </div>
+      <h3 class="section" style="margin-top:22px">Recherche linéaire <span class="pill" id="s-lin">—</span></h3>
+      <div class="sbox" id="s-a"></div>
+      <h3 style="margin-top:22px">Recherche dichotomique <span class="pill" id="s-bin">—</span></h3>
+      <div class="sbox" id="s-b"></div>
+      <p class="muted" style="margin-top:16px">Sur un tableau trié de n éléments, la dichotomie fait au plus ⌊log₂ n⌋ + 1 comparaisons (ici 7 pour 64 éléments), contre jusqu'à n pour la recherche linéaire.</p>
+    </div>
+  </section>
+
+  <footer class="f"><span>Yvann Junior Zobo · L3 Informatique, UFHB</span><span>Algorithmes testés automatiquement : <span class="mono">node algos.test.js</span></span></footer>
+</main>
+
+<script src="algos.js"></script>
+<script>
+const A = window.Algos, $ = id => document.getElementById(id);
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'p-' + t.dataset.p));
+  if (t.dataset.p === 'viz') draw();
+  if (t.dataset.p === 'race' && !raceBuilt) buildRace();
+  if (t.dataset.p === 'search') buildSearch();
+});
+function ctx(cv) { const r = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; cv.width = w * r; cv.height = h * r; const g = cv.getContext('2d'); g.scale(r, r); return { g, w, h }; }
+function drawBars(cv, a, hi = {}, done = new Set(), max = a.length) {
+  const { g, w, h } = ctx(cv), bw = w / a.length;
+  for (let i = 0; i < a.length; i++) {
+    const bh = (h - 8) * a[i] / max;
+    g.fillStyle = hi[i] || (done.has(i) ? '#F2541B' : '#0E0D0B');
+    if (!hi[i] && !done.has(i)) g.globalAlpha = .82;
+    g.fillRect(i * bw + (bw > 4 ? 1 : 0), h - bh, Math.max(1, bw - (bw > 4 ? 2 : 0)), bh);
+    g.globalAlpha = 1;
+  }
+}
+
+/* ── Visualiser ── */
+const sel = $('v-algo');
+for (const [k, s] of Object.entries(A.SORTS)) sel.add(new Option(s.name, k));
+sel.value = 'quick';
+let arr, gen, cmp, writes, done, timer = null, hi = {};
+function reset() {
+  stop(); arr = A.makeArray(+$('v-n').value, $('v-kind').value); gen = A.SORTS[sel.value].fn(arr); cmp = writes = 0; done = new Set(); hi = {};
+  const s = A.SORTS[sel.value]; $('v-cplx').textContent = s.avg; $('v-mem').textContent = `${s.space} · ${s.stable ? 'oui' : 'non'}`;
+  update(); draw();
+}
+function update() { $('v-cmp').textContent = cmp.toLocaleString('fr-FR'); $('v-w').textContent = writes.toLocaleString('fr-FR'); }
+function draw() { drawBars($('v-cv'), arr, hi, done); }
+function step() {
+  const r = gen.next(); hi = {};
+  if (r.done) { stop(); done = new Set(arr.keys()); draw(); $('v-play').textContent = '▶ Relancer'; return false; }
+  const op = r.value;
+  if (op.t === 'cmp') { cmp++; hi[op.i] = '#C2410C'; hi[op.j] = '#C2410C'; }
+  if (op.t === 'swap') { writes += 2; hi[op.i] = '#15803D'; hi[op.j] = '#15803D'; }
+  if (op.t === 'set') { writes++; hi[op.i] = '#15803D'; }
+  if (op.t === 'done') done.add(op.i);
+  return true;
+}
+function stop() { clearInterval(timer); timer = null; $('v-play').textContent = '▶ Lancer'; }
+$('v-play').onclick = () => {
+  if (timer) { stop(); return; }
+  if ($('v-play').textContent.includes('Relancer')) reset();
+  $('v-play').textContent = '⏸ Pause';
+  timer = setInterval(() => {
+    const sp = +$('v-speed').value, per = Math.max(1, Math.round(Math.pow(1.075, sp) / 3));
+    for (let k = 0; k < per; k++) if (!step()) return;
+    update(); draw();
+  }, 16);
+};
+$('v-step').onclick = () => { stop(); step(); update(); draw(); };
+$('v-new').onclick = reset;
+['v-algo', 'v-kind'].forEach(id => $(id).onchange = reset);
+$('v-n').oninput = () => { $('v-nlab').textContent = $('v-n').value; reset(); };
+addEventListener('resize', () => { draw(); });
+
+/* ── Course ── */
+let raceBuilt = false, raceTimer = null;
+function buildRace() {
+  raceBuilt = true;
+  $('r-grid').innerHTML = Object.entries(A.SORTS).map(([k, s]) => `<div><div class="lab"><b>${s.name}</b><span class="mono" id="r-${k}">0 op.</span></div><canvas id="rc-${k}"></canvas></div>`).join('');
+  const base = A.makeArray(70, $('r-kind').value);
+  for (const k of Object.keys(A.SORTS)) drawBars($('rc-' + k), base);
+}
+$('r-go').onclick = () => {
+  clearInterval(raceTimer);
+  const base = A.makeArray(70, $('r-kind').value), runners = Object.keys(A.SORTS).map(k => {
+    const a = base.slice(); return { k, a, g: A.SORTS[k].fn(a), ops: 0, finished: false };
+  });
+  let rank = 0;
+  raceTimer = setInterval(() => {
+    let alive = 0;
+    for (const r of runners) {
+      if (r.finished) continue; alive++;
+      let hi = {};
+      for (let s = 0; s < 6; s++) {
+        const x = r.g.next();
+        if (x.done) { r.finished = true; rank++; $('r-' + r.k).innerHTML = `${r.ops.toLocaleString('fr-FR')} op. · <b style="color:#C2410C">${rank}ᵉ</b>`; drawBars($('rc-' + r.k), r.a, {}, new Set(r.a.keys())); break; }
+        r.ops++; const o = x.value; if (o.i !== undefined) hi[o.i] = '#C2410C'; if (o.j !== undefined) hi[o.j] = '#C2410C';
+      }
+      if (!r.finished) { $('r-' + r.k).textContent = r.ops.toLocaleString('fr-FR') + ' op.'; drawBars($('rc-' + r.k), r.a, hi); }
+    }
+    if (!alive) clearInterval(raceTimer);
+  }, 16);
+};
+
+/* ── Complexité ── */
+$('c-go').onclick = async () => {
+  $('c-go').disabled = true;
+  const ns = [100, 200, 400, 800, 1600, 3200], keys = Object.keys(A.SORTS), data = {};
+  for (const k of keys) {
+    data[k] = [];
+    for (const n of ns) {
+      let s = 0; for (let t = 0; t < 3; t++) s += A.measure(k, A.makeArray(n, 'random')).cmp;
+      data[k].push({ n, y: s / 3 }); $('c-legend').textContent = `Mesure : ${A.SORTS[k].name}, n = ${n}…`; await new Promise(r => setTimeout(r, 0));
+    }
+  }
+  const colors = { bubble: '#B91C1C', insertion: '#F2541B', selection: '#C2410C', merge: '#15803D', quick: '#0E0D0B', heap: '#2563EB' };
+  const { g, w, h } = ctx($('c-cv')), pad = { l: 56, r: 12, t: 12, b: 30 }, iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
+  const lx = n => pad.l + iw * (Math.log(n) - Math.log(100)) / (Math.log(3200) - Math.log(100));
+  const maxY = Math.max(...keys.flatMap(k => data[k].map(p => p.y))), ly = y => pad.t + ih - ih * (Math.log10(y) - 2) / (Math.log10(maxY) - 2);
+  g.font = '11px JetBrains Mono, monospace'; g.fillStyle = '#8A847D';
+  ns.forEach(n => { g.textAlign = 'center'; g.fillText(n, lx(n), h - 10); });
+  for (let e = 2; e <= Math.ceil(Math.log10(maxY)); e++) { const y = ly(10 ** e); if (y < pad.t) continue; g.textAlign = 'right'; g.fillText('10' + '⁰¹²³⁴⁵⁶⁷'[e], pad.l - 8, y + 3); g.fillStyle = 'rgba(14,13,11,.06)'; g.fillRect(pad.l, y, iw, 1); g.fillStyle = '#8A847D'; }
+  for (const k of keys) { g.strokeStyle = colors[k]; g.lineWidth = 2; g.beginPath(); data[k].forEach((p, i) => i ? g.lineTo(lx(p.n), ly(p.y)) : g.moveTo(lx(p.n), ly(p.y))); g.stroke(); data[k].forEach(p => { g.fillStyle = colors[k]; g.beginPath(); g.arc(lx(p.n), ly(p.y), 3, 0, 7); g.fill(); }); }
+  $('c-legend').innerHTML = 'Échelles logarithmiques : la pente vaut 2 pour un algorithme en n², environ 1 pour n log n. ' + keys.map(k => `<span style="color:${colors[k]}">● ${A.SORTS[k].name}</span>`).join(' · ');
+  $('c-table').innerHTML = '<tr><th>Tri</th><th>R² (n²)</th><th>R² (n log n)</th><th>Verdict</th></tr>' + keys.map(k => {
+    const q = A.fit(data[k], n => n * n), l = A.fit(data[k], n => n * Math.log2(n)), v = q.r2 > l.r2 ? 'O(n²)' : 'O(n log n)';
+    return `<tr><td>${A.SORTS[k].name}</td><td class="n">${q.r2.toFixed(3)}</td><td class="n">${l.r2.toFixed(3)}</td><td><span class="pill ${v === A.SORTS[k].avg ? 'ok' : 'ko'}">${v}</span></td></tr>`;
+  }).join('');
+  $('c-go').disabled = false;
+};
+
+/* ── Recherche ── */
+const SA = Array.from({ length: 64 }, (_, i) => i * 3 + 1);
+function buildSearch() { for (const id of ['s-a', 's-b']) $(id).innerHTML = SA.map(v => `<span>${v}</span>`).join(''); }
+$('s-go').onclick = async () => {
+  buildSearch();
+  const x = +$('s-x').value, cells = id => [...$(id).children];
+  const run = async (gen, id, pill) => {
+    let n = 0, found = false;
+    for (const op of gen) {
+      const c = cells(id);
+      if (op.t === 'range') c.forEach((el, i) => { el.classList.toggle('out', i < op.lo || i > op.hi); el.classList.toggle('mid', i === op.mid); });
+      if (op.t === 'cmp') { n++; c[op.i].classList.add('cmp'); await new Promise(r => setTimeout(r, 140)); c[op.i].classList.remove('cmp'); }
+      if (op.t === 'found') { c[op.i].classList.add('hit'); found = true; }
+    }
+    $(pill).textContent = `${n} comparaison${n > 1 ? 's' : ''} · ${found ? 'trouvé' : 'absent'}`; $(pill).className = 'pill ' + (found ? 'ok' : 'ko');
+  };
+  await Promise.all([run(A.linearSearch(SA, x), 's-a', 's-lin'), run(A.binarySearch(SA, x), 's-b', 's-bin')]);
+};
+
+reset();
+</script>
+</body>
+</html>

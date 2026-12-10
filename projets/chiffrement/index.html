@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chiffrement César & Vigenère — cryptanalyse · Yvann Junior Zobo</title>
+<meta name="description" content="Chiffrer, déchiffrer et casser sans la clé les chiffrements de César et de Vigenère par analyse fréquentielle, indice de coïncidence et Kasiski.">
+<link rel="stylesheet" href="../commun.css">
+<style>
+  .freq { height: 220px; }
+  .lenchart { height: 190px; }
+  .keybox { font: 600 28px var(--mono); letter-spacing: .12em; color: var(--accent2); }
+  .legend { display: flex; gap: 16px; font-size: 12.5px; color: var(--text2); margin-top: 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">Yvann Jr <em>Zobo</em></a>
+  <nav>
+    <a class="btn" href="https://github.com/yvannjr/portfolio/tree/main/projets/chiffrement" target="_blank" rel="noopener">Code source</a>
+    <a class="btn primary" href="/#projects">← Portfolio</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="kicker">// Cryptographie · Python → JavaScript</div>
+  <h1>Chiffrement <em>César</em> & <em>Vigenère</em></h1>
+  <p class="lead">Chiffrez un message, puis cassez-le <strong>sans connaître la clé</strong>. L'attaque compare les fréquences des lettres au français (test du χ²), estime la longueur de la clé de Vigenère par maximum de vraisemblance pénalisé, en s'appuyant aussi sur l'indice de coïncidence de Friedman et sur la méthode de Kasiski.</p>
+
+  <div class="tabs" role="tablist">
+    <button class="tab on" data-p="chiffrer">Chiffrer / déchiffrer</button>
+    <button class="tab" data-p="cesar">Casser César</button>
+    <button class="tab" data-p="vigenere">Casser Vigenère</button>
+    <button class="tab" data-p="banc">Banc d'essai</button>
+  </div>
+
+  <!-- 1. Chiffrer -->
+  <section class="panel on" id="p-chiffrer">
+    <div class="grid g2">
+      <div class="card">
+        <label class="f">Message<textarea id="c-in">Rendez-vous demain à huit heures devant la bibliothèque de l'université. Apportez les documents du projet.</textarea></label>
+        <div class="grid g2" style="gap:12px">
+          <label class="f">Méthode<select id="c-algo"><option value="v">Vigenère</option><option value="c">César</option></select></label>
+          <label class="f" id="c-keywrap">Clé<input type="text" id="c-key" value="UFHB"></label>
+        </div>
+        <div class="row"><button class="btn primary" id="c-enc">Chiffrer</button><button class="btn" id="c-dec">Déchiffrer</button><button class="btn" id="c-send">Envoyer à l'attaque →</button></div>
+      </div>
+      <div class="card">
+        <h3>Résultat</h3>
+        <div class="out" id="c-out"></div>
+        <p class="muted">Les accents sont retirés (é → e) pour travailler sur l'alphabet de 26 lettres ; la casse, les espaces et la ponctuation sont conservés.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. César -->
+  <section class="panel" id="p-cesar">
+    <div class="grid g2">
+      <div class="card">
+        <label class="f">Texte chiffré<textarea id="k-in"></textarea></label>
+        <div class="row"><button class="btn primary" id="k-go">Casser sans la clé</button><button class="btn" id="k-ex">Exemple</button></div>
+      </div>
+      <div class="card">
+        <h3>Décalage trouvé : <span class="keybox" id="k-shift">—</span></h3>
+        <div class="out" id="k-out"></div>
+        <p class="muted" id="k-conf"></p>
+      </div>
+    </div>
+    <div class="card section">
+      <h3>χ² pour chacun des 26 décalages <span class="muted">(plus c'est bas, plus le texte ressemble à du français)</span></h3>
+      <canvas class="lenchart" id="k-chart"></canvas>
+    </div>
+  </section>
+
+  <!-- 3. Vigenère -->
+  <section class="panel" id="p-vigenere">
+    <div class="grid g2">
+      <div class="card">
+        <label class="f">Texte chiffré <span class="muted">(au moins 40 lettres ; 300 lettres pour une fiabilité maximale)</span><textarea id="v-in" style="min-height:170px"></textarea></label>
+        <div class="row"><button class="btn primary" id="v-go">Casser sans la clé</button><button class="btn" id="v-ex">Exemple</button></div>
+      </div>
+      <div class="card">
+        <h3>Clé trouvée : <span class="keybox" id="v-key">—</span></h3>
+        <div class="out" id="v-out" style="max-height:230px;overflow:auto"></div>
+      </div>
+    </div>
+    <div class="grid g2 section">
+      <div class="card">
+        <h3>Indice de coïncidence par longueur de clé</h3>
+        <canvas class="lenchart" id="v-ic"></canvas>
+        <div class="legend"><span><i style="background:#F2541B"></i>longueur retenue</span><span><i style="background:#0E0D0B"></i>IC du français ≈ 0,078</span><span><i style="background:#8A847D"></i>texte aléatoire ≈ 0,038</span></div>
+      </div>
+      <div class="card">
+        <h3>Fréquences après déchiffrement vs français</h3>
+        <canvas class="freq" id="v-freq"></canvas>
+        <div class="legend"><span><i style="background:#F2541B"></i>texte déchiffré</span><span><i style="background:#D6D1C8"></i>français de référence</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Banc d'essai -->
+  <section class="panel" id="p-banc">
+    <div class="card">
+      <h2>Banc d'essai automatique</h2>
+      <p class="muted">Des extraits de textes français sont chiffrés avec des clés aléatoires, puis l'attaque doit retrouver la clé <strong>exacte</strong> sans la connaître. 40 essais par case.</p>
+      <div class="row" style="margin:12px 0 16px"><button class="btn primary" id="b-go">Lancer le banc d'essai</button><span class="muted" id="b-status"></span></div>
+      <div style="overflow-x:auto"><table class="t" id="b-table"></table></div>
+    </div>
+  </section>
+
+  <footer class="f"><span>Yvann Junior Zobo · L3 Informatique, UFHB</span><span>Tout le calcul se fait dans votre navigateur.</span></footer>
+</main>
+
+<script src="crypto.js"></script>
+<script src="textes.js"></script>
+<script>
+const C = window.Crypto2, $ = id => document.getElementById(id);
+const fr = n => n.toLocaleString('fr-FR', { maximumFractionDigits: 3 });
+
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'p-' + t.dataset.p));
+});
+const openTab = name => document.querySelector(`.tab[data-p="${name}"]`).click();
+
+/* ── Petits graphiques en canvas ── */
+function setup(cv) {
+  const r = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = w * r; cv.height = h * r;
+  const g = cv.getContext('2d'); g.scale(r, r); g.clearRect(0, 0, w, h);
+  g.font = '11px JetBrains Mono, monospace';
+  return { g, w, h };
+}
+function bars(cv, labels, series, colors, { hl = -1, hlines = [] } = {}) {
+  const { g, w, h } = setup(cv), pad = { l: 34, r: 6, t: 8, b: 22 };
+  const max = Math.max(...series.flat(), ...hlines.map(x => x.v)) * 1.1 || 1;
+  const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b, bw = iw / labels.length;
+  g.fillStyle = '#8A847D'; g.textAlign = 'right';
+  for (let i = 0; i <= 3; i++) { const v = max * i / 3, y = pad.t + ih - ih * i / 3; g.fillText(v >= 10 ? Math.round(v) : v.toFixed(2), pad.l - 6, y + 3); g.fillStyle = 'rgba(14,13,11,.06)'; g.fillRect(pad.l, y, iw, 1); g.fillStyle = '#8A847D'; }
+  labels.forEach((lab, i) => {
+    series.forEach((s, j) => {
+      const sw = (bw * 0.78) / series.length, x = pad.l + i * bw + bw * 0.11 + j * sw, bh = ih * s[i] / max;
+      g.fillStyle = (j === 0 && i === hl) ? '#F2541B' : colors[j];
+      g.fillRect(x, pad.t + ih - bh, sw - 1, bh);
+    });
+    g.fillStyle = i === hl ? '#C2410C' : '#57534E'; g.textAlign = 'center';
+    if (labels.length <= 26 || i % 2 === 0) g.fillText(lab, pad.l + i * bw + bw / 2, h - 6);
+  });
+  hlines.forEach(l => { const y = pad.t + ih - ih * l.v / max; g.strokeStyle = l.c; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(pad.l, y); g.lineTo(w - pad.r, y); g.stroke(); g.setLineDash([]); });
+}
+
+/* ── 1. Chiffrer ── */
+function cryptOnce(dir) {
+  try {
+    const t = $('c-in').value, algo = $('c-algo').value, k = $('c-key').value;
+    if (algo === 'c') { const s = parseInt(k, 10); if (!Number.isInteger(s)) throw new Error('Pour César, la clé est un nombre (ex. 3).'); $('c-out').textContent = dir > 0 ? C.caesarEncrypt(t, s) : C.caesarDecrypt(t, s); }
+    else $('c-out').textContent = dir > 0 ? C.vigenereEncrypt(t, k) : C.vigenereDecrypt(t, k);
+  } catch (e) { $('c-out').textContent = '⚠ ' + e.message; }
+}
+$('c-algo').onchange = () => { $('c-key').value = $('c-algo').value === 'c' ? '3' : 'UFHB'; };
+$('c-enc').onclick = () => cryptOnce(1);
+$('c-dec').onclick = () => cryptOnce(-1);
+$('c-send').onclick = () => {
+  if (!$('c-out').textContent || $('c-out').textContent.startsWith('⚠')) cryptOnce(1);
+  const target = $('c-algo').value === 'c' ? 'cesar' : 'vigenere';
+  $(target === 'cesar' ? 'k-in' : 'v-in').value = $('c-out').textContent;
+  openTab(target); (target === 'cesar' ? crackC : crackV)();
+};
+
+/* ── 2. César ── */
+function crackC() {
+  const t = $('k-in').value;
+  if (C.lettersOnly(t).length < 10) { $('k-out').textContent = '⚠ Collez un texte chiffré d\'au moins 10 lettres.'; return; }
+  const r = C.crackCaesar(t);
+  $('k-shift').textContent = r.shift + ' (' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[r.shift] + ')';
+  $('k-out').textContent = r.plaintext;
+  $('k-conf').textContent = `Le 2ᵉ meilleur décalage a un χ² ${fr(r.margin)} fois plus élevé : ${r.margin > 2 ? 'résultat très fiable.' : 'texte court, résultat à vérifier.'}`;
+  bars($('k-chart'), r.scores.map(s => String(s.shift)), [r.scores.map(s => s.chi)], ['#D6D1C8'], { hl: r.shift });
+}
+$('k-go').onclick = crackC;
+$('k-ex').onclick = () => { $('k-in').value = C.caesarEncrypt(TEXTES[2], 11); crackC(); };
+
+/* ── 3. Vigenère ── */
+function crackV() {
+  try {
+    const r = C.crackVigenere($('v-in').value);
+    $('v-key').textContent = r.key.toUpperCase();
+    $('v-out').textContent = r.plaintext;
+    const L = r.keyLength;
+    bars($('v-ic'), r.lengths.map(l => String(l.length)), [r.lengths.map(l => l.ic)], ['#D6D1C8'], { hl: L - 1, hlines: [{ v: r.icFr, c: '#0E0D0B' }, { v: r.icRandom, c: '#8A847D' }] });
+    const L2 = C.lettersOnly(r.plaintext), n = L2.length, cnt = new Array(26).fill(0);
+    for (const ch of L2) cnt[ch.charCodeAt(0) - 97]++;
+    const ab = 'abcdefghijklmnopqrstuvwxyz'.split('');
+    bars($('v-freq'), ab.map(x => x.toUpperCase()), [cnt.map(c => 100 * c / n), ab.map(x => C.FREQ_FR[x])], ['#F2541B', '#D6D1C8']);
+  } catch (e) { $('v-key').textContent = '—'; $('v-out').textContent = '⚠ ' + e.message; }
+}
+$('v-go').onclick = crackV;
+$('v-ex').onclick = () => { $('v-in').value = C.vigenereEncrypt(TEXTES[7] + ' ' + TEXTES[5], 'cocody'); crackV(); };
+
+/* ── 4. Banc d'essai ── */
+$('b-go').onclick = async () => {
+  const btn = $('b-go'); btn.disabled = true;
+  let seed = Date.now() % 2147483648; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const randKey = L => Array.from({ length: L }, () => String.fromCharCode(97 + Math.floor(rnd() * 26))).join('');
+  const all = TEXTES.join(' '), lens = [150, 300, 600], keys = [3, 5, 8, 12], trials = 40;
+  const tb = $('b-table');
+  tb.innerHTML = `<tr><th>Longueur du texte</th>${keys.map(k => `<th>clé de ${k} lettres</th>`).join('')}</tr>`;
+  let cesarOk = 0;
+  for (const t of TEXTES) for (let s = 1; s < 26; s++) if (C.crackCaesar(C.caesarEncrypt(t, s)).shift === s) cesarOk++;
+  for (const len of lens) {
+    const tr = document.createElement('tr'); tr.innerHTML = `<td>${len} lettres</td>`; tb.appendChild(tr);
+    for (const L of keys) {
+      $('b-status').textContent = `Texte de ${len} lettres, clé de ${L} lettres…`;
+      await new Promise(r => setTimeout(r, 0));
+      let good = 0;
+      for (let i = 0; i < trials; i++) {
+        let start = Math.floor(rnd() * (all.length - len * 1.4)), chunk = all.slice(start), letters = 0, cut = 0;
+        for (; cut < chunk.length && letters < len; cut++) if (/[a-zA-ZÀ-ÿ]/.test(chunk[cut])) letters++;
+        const k = randKey(L);
+        if (C.crackVigenere(C.vigenereEncrypt(chunk.slice(0, cut), k)).key === k) good++;
+      }
+      const pct = Math.round(100 * good / trials);
+      tr.insertAdjacentHTML('beforeend', `<td><span class="pill ${pct >= 95 ? 'ok' : pct >= 70 ? 'hot' : 'ko'}">${pct} %</span></td>`);
+    }
+  }
+  $('b-status').textContent = `César : ${cesarOk}/200 décalages retrouvés. Vigenère : voir le tableau.`;
+  btn.disabled = false;
+};
+
+// Démarrage : un exemple prêt à casser
+$('k-in').value = C.caesarEncrypt(TEXTES[0], 7);
+$('v-in').value = C.vigenereEncrypt(TEXTES[4] + ' ' + TEXTES[3], 'savane');
+cryptOnce(1);
+</script>
+</body>
+</html>

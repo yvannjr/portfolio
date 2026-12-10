@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prédicteur de prix immobiliers · Yvann Junior Zobo</title>
+<meta name="description" content="Régression sur 20 640 quartiers californiens : nettoyage, ingénierie de variables, comparaison Random Forest / XGBoost / SVR et estimation interactive.">
+<link rel="stylesheet" href="../commun.css">
+<style>
+  #map { height: 420px; background: var(--bg2); border-radius: 14px; cursor: crosshair; }
+  .price { font-size: 44px; font-weight: 800; letter-spacing: -.02em; }
+  .price small { font-size: 15px; color: var(--text3); font-weight: 500; }
+  .bars div { display: grid; grid-template-columns: 170px 1fr 70px; gap: 10px; align-items: center; font-size: 13px; margin: 6px 0; }
+  .bars .track { height: 10px; position: relative; background: var(--bg2); border-radius: 6px; }
+  .bars .track i { position: absolute; top: 0; bottom: 0; border-radius: 6px; }
+  .bars .track:after { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--text3); }
+  figure { margin: 0; } figure img { width: 100%; border-radius: 12px; border: 1px solid var(--border); background: #fff; }
+  figcaption { font-size: 13px; color: var(--text3); margin-top: 6px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .presets .btn { font-size: 12.5px; padding: 5px 11px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">Yvann Jr <em>Zobo</em></a>
+  <nav>
+    <a class="btn" href="https://github.com/yvannjr/portfolio/tree/main/projets/immobilier" target="_blank" rel="noopener">Code source</a>
+    <a class="btn primary" href="/#projects">← Portfolio</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="kicker">// Machine learning · Régression</div>
+  <h1>Prédicteur de prix <em>immobiliers</em></h1>
+  <p class="lead">Prix médian des logements de 20 640 quartiers de Californie (recensement américain de 1990). Nettoyage des données, création de variables géographiques, puis comparaison de quatre modèles en validation croisée. Le meilleur est évalué une seule fois, sur des quartiers jamais vus.</p>
+
+  <div class="grid g4 section" id="kpis"></div>
+
+  <div class="tabs">
+    <button class="tab on" data-p="est">Estimer un quartier</button>
+    <button class="tab" data-p="cmp">Comparaison des modèles</button>
+    <button class="tab" data-p="data">Données et méthode</button>
+  </div>
+
+  <section class="panel on" id="p-est">
+    <div class="grid" style="grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); align-items:start">
+      <div class="card">
+        <h3>1. Cliquez sur la carte pour placer le quartier</h3>
+        <canvas id="map"></canvas>
+        <p class="muted" id="where">Chaque point est un vrai quartier du jeu de données, coloré selon son prix.</p>
+      </div>
+      <div class="card">
+        <h3>2. Décrivez le quartier</h3>
+        <div class="presets" id="presets"></div>
+        <label class="f">Revenu médian des ménages : <span id="l-inc"></span><input type="range" id="inc" min="0.5" max="15" step="0.1" value="3.5"></label>
+        <label class="f">Âge médian des logements : <span id="l-age"></span><input type="range" id="age" min="1" max="52" step="1" value="29"></label>
+        <label class="f">Pièces par logement : <span id="l-rooms"></span><input type="range" id="rooms" min="2" max="10" step="0.1" value="5.2"></label>
+        <label class="f">Chambres par logement : <span id="l-bed"></span><input type="range" id="bed" min="0.6" max="2.5" step="0.05" value="1.05"></label>
+        <label class="f">Habitants par logement : <span id="l-occ"></span><input type="range" id="occ" min="1" max="6" step="0.1" value="2.9"></label>
+        <label class="f">Population du quartier : <span id="l-pop"></span><input type="range" id="pop" min="100" max="6000" step="50" value="1150"></label>
+      </div>
+    </div>
+    <div class="grid g2 section">
+      <div class="card">
+        <div class="muted">Prix médian estimé (dollars de 1990)</div>
+        <div class="price" id="price">—</div>
+        <div class="muted" id="range"></div>
+      </div>
+      <div class="card">
+        <h3>Pourquoi ce prix ?</h3>
+        <p class="muted" style="margin-top:0">Écart de prix quand on remplace chaque groupe de variables par la valeur médiane de Californie.</p>
+        <div class="bars" id="why"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-cmp">
+    <div class="card"><table class="t" id="cv"></table><p class="muted" id="cv-note"></p></div>
+    <div class="grid g2 section">
+      <figure><img src="comparaison_modeles.png" alt="Comparaison des erreurs des modèles"><figcaption>Erreur (RMSE) en validation croisée à 5 plis, avec écart-type entre plis.</figcaption></figure>
+      <figure><img src="reel_vs_predit.png" alt="Prix réel contre prix prédit"><figcaption>Ensemble de test : chaque point est un quartier jamais vu pendant l'entraînement.</figcaption></figure>
+      <figure><img src="importance_variables.png" alt="Importance des variables"><figcaption>Importance des variables dans XGBoost (gain).</figcaption></figure>
+      <figure><img src="carte_erreurs.png" alt="Carte des erreurs"><figcaption>Où le modèle se trompe le plus : les zones côtières chères et hétérogènes.</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="panel" id="p-data">
+    <div class="grid g2">
+      <div class="card"><h3>Nettoyage</h3><div id="clean"></div></div>
+      <div class="card"><h3>Variables créées</h3>
+        <ul class="muted" style="font-size:14px;line-height:1.7;margin:0;padding-left:18px">
+          <li><b>Ratios par logement</b> : pièces, chambres par pièce, habitants.</li>
+          <li><b>Distances</b> (formule de haversine) à Los Angeles, San Francisco, San Diego et Sacramento, et à la grande ville la plus proche.</li>
+          <li><b>Distance à la côte</b>, approchée par 14 points du littoral.</li>
+          <li><b>Log du revenu</b> et un axe diagonal (latitude + longitude) qui suit la côte.</li>
+        </ul>
+      </div>
+      <div class="card"><h3>Protocole</h3>
+        <ul class="muted" style="font-size:14px;line-height:1.7;margin:0;padding-left:18px">
+          <li>80 % des quartiers pour l'entraînement, 20 % mis de côté pour le test final.</li>
+          <li>Les 4 modèles sont comparés uniquement par validation croisée à 5 plis sur l'entraînement.</li>
+          <li>Le SVR et la régression linéaire reçoivent des variables standardisées ; les arbres non.</li>
+          <li>Le modèle XGBoost est exporté en JSON (<span id="ntrees"></span> arbres) et exécuté directement dans votre navigateur.</li>
+        </ul>
+      </div>
+      <div class="card"><h3>Limites</h3>
+        <p class="muted" style="margin:0;font-size:14px">Les prix datent de 1990 et sont des médianes par quartier, pas des prix de maisons individuelles. Les quartiers au-delà de 500 000 $ ont été retirés car le recensement les plafonnait : le modèle n'estime donc pas le très haut de gamme.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="f"><span>Yvann Junior Zobo · L3 Informatique, UFHB</span><span id="check">Vérification JS/Python…</span></footer>
+</main>
+
+<script src="immobilier.js"></script>
+<script>
+const $ = id => document.getElementById(id), fmt = v => Math.round(v).toLocaleString('fr-FR');
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'p-' + t.dataset.p));
+});
+let MODEL, RES, PTS, loc = { lat: 34.05, lon: -118.3 };
+const GROUPS = {
+  'Emplacement': ['latitude', 'longitude', 'dist_los_angeles', 'dist_san_francisco', 'dist_san_diego', 'dist_sacramento', 'dist_grande_ville', 'dist_cote', 'rotation_45'],
+  'Revenu des ménages': ['revenu_median', 'log_revenu'], 'Âge des logements': ['age_logement'], 'Taille des logements': ['pieces_par_foyer', 'chambres_par_piece'],
+  'Habitants par logement': ['habitants_par_foyer'], 'Population': ['population'],
+};
+const PRESETS = [
+  ['Centre de San Francisco', 37.77, -122.43, 6.5, 52, 4.6, 1.05, 2.2, 1400], ['Palo Alto (Silicon Valley)', 37.44, -122.14, 9.5, 35, 6.3, 1.03, 2.7, 1200],
+  ['Banlieue de Los Angeles', 34.0, -118.1, 3.8, 30, 5.0, 1.05, 3.3, 1600], ['Fresno (vallée centrale)', 36.75, -119.78, 2.4, 25, 5.2, 1.1, 3.1, 1300],
+  ['Désert intérieur', 34.85, -116.9, 2.0, 18, 5.6, 1.15, 2.8, 900], ['Côte de San Diego', 32.85, -117.27, 7.0, 30, 6.0, 1.05, 2.4, 1100],
+];
+function inputs() {
+  const v = id => +$(id).value;
+  $('l-inc').textContent = fmt(v('inc') * 10000) + ' $ / an'; $('l-age').textContent = v('age') + ' ans'; $('l-rooms').textContent = v('rooms').toFixed(1);
+  $('l-bed').textContent = v('bed').toFixed(2); $('l-occ').textContent = v('occ').toFixed(1); $('l-pop').textContent = fmt(v('pop'));
+  return { MedInc: v('inc'), HouseAge: v('age'), AveRooms: v('rooms'), AveBedrms: v('bed'), AveOccup: v('occ'), Population: v('pop'), Latitude: loc.lat, Longitude: loc.lon };
+}
+function estimate() {
+  if (!MODEL) return;
+  const f = Immo.engineer(inputs()), p = Immo.predict(MODEL, f), err = RES.test.mae;
+  $('price').innerHTML = fmt(p * 100000) + ' $ <small>± ' + fmt(err * 100000) + ' $ (erreur moyenne sur le test)</small>';
+  const near = Math.min(...['los_angeles', 'san_francisco', 'san_diego', 'sacramento'].map(k => f['dist_' + k]));
+  $('range').textContent = `Ville majeure la plus proche à ${fmt(near)} km · côte à ${fmt(f.dist_cote)} km`;
+  const rows = Object.entries(GROUPS).map(([g, fs]) => {
+    const alt = { ...f }; fs.forEach(k => alt[k] = RES.medianes[k]); return { g, d: p - Immo.predict(MODEL, alt) };
+  }).sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
+  const m = Math.max(...rows.map(r => Math.abs(r.d)), 0.01);
+  $('why').innerHTML = rows.map(r => {
+    const w = Math.abs(r.d) / m * 50, left = r.d >= 0 ? 50 : 50 - w;
+    return `<div><span>${r.g}</span><span class="track"><i style="left:${left}%;width:${w}%;background:${r.d >= 0 ? 'var(--accent)' : 'var(--text)'}"></i></span><span class="mono" style="text-align:right">${r.d >= 0 ? '+' : '−'}${fmt(Math.abs(r.d) * 100)} k$</span></div>`;
+  }).join('');
+  drawMap();
+}
+// Carte : projection simple lat/lon (cos de la latitude moyenne)
+const BOX = { lat0: 32.4, lat1: 42.1, lon0: -124.5, lon1: -114.1 };
+function proj(w, h) {
+  const k = Math.cos(37 * Math.PI / 180), sx = (BOX.lon1 - BOX.lon0) * k, sy = BOX.lat1 - BOX.lat0, s = Math.min((w - 20) / sx, (h - 20) / sy);
+  const ox = (w - sx * s) / 2, oy = (h - sy * s) / 2;
+  return { x: lon => ox + (lon - BOX.lon0) * k * s, y: lat => oy + (BOX.lat1 - lat) * s, lon: x => BOX.lon0 + (x - ox) / (k * s), lat: y => BOX.lat1 - (y - oy) / s };
+}
+function drawMap() {
+  const cv = $('map'), r = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; cv.width = w * r; cv.height = h * r;
+  const g = cv.getContext('2d'); g.scale(r, r); const P = proj(w, h);
+  if (PTS) for (const [la, lo, v] of PTS) {
+    const t = Math.min(1, v / 5); g.fillStyle = `rgba(${Math.round(14 + t * 228)},${Math.round(13 + t * 71)},${Math.round(11 + t * 16)},${0.25 + t * 0.5})`;
+    g.fillRect(P.x(lo) - 1, P.y(la) - 1, 2.2, 2.2);
+  }
+  const x = P.x(loc.lon), y = P.y(loc.lat);
+  g.strokeStyle = '#0E0D0B'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 9, 0, 7); g.stroke();
+  g.fillStyle = '#F2541B'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill();
+  g.font = '11px JetBrains Mono, monospace'; g.fillStyle = '#8A847D';
+  g.fillText('foncé : moins cher · orange : plus cher', 12, h - 10);
+}
+$('map').onclick = e => {
+  const cv = $('map'), b = cv.getBoundingClientRect(), P = proj(cv.clientWidth, cv.clientHeight);
+  loc = { lat: +P.lat(e.clientY - b.top).toFixed(3), lon: +P.lon(e.clientX - b.left).toFixed(3) };
+  $('where').textContent = `Position choisie : ${loc.lat.toFixed(2)}° N, ${Math.abs(loc.lon).toFixed(2)}° O`;
+  estimate();
+};
+['inc', 'age', 'rooms', 'bed', 'occ', 'pop'].forEach(id => $(id).oninput = estimate);
+$('presets').innerHTML = PRESETS.map((p, i) => `<button class="btn" data-i="${i}">${p[0]}</button>`).join('');
+$('presets').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; const p = PRESETS[+b.dataset.i];
+  loc = { lat: p[1], lon: p[2] }; [['inc', 3], ['age', 4], ['rooms', 5], ['bed', 6], ['occ', 7], ['pop', 8]].forEach(([id, i]) => $(id).value = p[i]);
+  $('where').textContent = p[0]; estimate();
+};
+addEventListener('resize', drawMap);
+
+Promise.all(['modele_xgboost.json', 'resultats.json', 'carte.json', 'verification.json'].map(f => fetch(f).then(r => r.json()))).then(([m, res, pts, chk]) => {
+  MODEL = m; RES = res; PTS = pts;
+  const t = res.test;
+  $('kpis').innerHTML = [[t.r2.toFixed(3), 'R² sur le test (variance expliquée)'], [fmt(t.mae * 100000) + ' $', 'erreur absolue moyenne'], [t.erreur_mediane_pct.toFixed(1) + ' %', 'erreur relative médiane'], [fmt(t.n_test), 'quartiers de test jamais vus']]
+    .map(([b, s]) => `<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+  $('cv').innerHTML = '<tr><th>Modèle</th><th>RMSE (k$)</th><th>MAE (k$)</th><th>R²</th><th>Temps</th></tr>' + res.validation_croisee.map(r =>
+    `<tr><td>${r.modele === res.meilleur ? '<b>' + r.modele + '</b> <span class="pill ok">meilleur</span>' : r.modele}</td><td class="n">${(r.rmse * 100).toFixed(1)} ± ${(r.rmse_std * 100).toFixed(1)}</td><td class="n">${(r.mae * 100).toFixed(1)}</td><td class="n">${r.r2.toFixed(3)}</td><td class="n">${r.secondes} s</td></tr>`).join('');
+  $('cv-note').textContent = `Validation croisée à 5 plis sur ${fmt(res.nettoyage.final * 0.8)} quartiers d'entraînement. Test final (${res.meilleur}) : RMSE ${(t.rmse * 100).toFixed(1)} k$, R² ${t.r2.toFixed(3)}.`;
+  const c = res.nettoyage;
+  $('clean').innerHTML = `<table class="t"><tr><td>Quartiers au départ</td><td class="n">${fmt(c.initial)}</td></tr><tr><td>Prix plafonnés à 500 001 $ retirés</td><td class="n">−${fmt(c.prix_plafonnes_retires)}</td></tr><tr><td>Foyers aberrants retirés (> 10 habitants, > 20 pièces…)</td><td class="n">−${fmt(c.aberrants_retires)}</td></tr><tr><td><b>Quartiers conservés</b></td><td class="n"><b>${fmt(c.final)}</b></td></tr></table>`;
+  $('ntrees').textContent = fmt(m.trees.length);
+  let maxd = 0; chk.X.forEach((x, i) => maxd = Math.max(maxd, Math.abs(Immo.predict(m, x) - chk.y[i])));
+  $('check').textContent = `Prédictions du navigateur identiques à Python sur 200 quartiers (écart max ${maxd.toExponential(1)})`;
+  estimate();
+}).catch(() => { $('check').textContent = 'Le modèle n\'a pas pu être chargé : rechargez la page.'; $('price').textContent = 'Modèle indisponible'; });
+</script>
+</body>
+</html>

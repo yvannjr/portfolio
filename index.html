@@ -2420,6 +2420,19 @@ html.dark footer { background: #05070D; }
 #owner-lock .ol-actions { display:flex; gap:10px; justify-content:flex-end; }
 #owner-lock button { font:inherit; font-size:14px; border-radius:100px; padding:9px 16px; cursor:pointer; border:1.5px solid #d8d3ca; background:#fff; color:#0E0D0B; }
 #owner-lock .ol-ok { background:#F2541B; border-color:#F2541B; color:#fff; font-weight:600; }
+
+#cv-gate { position:fixed; inset:0; z-index:9500; background:rgba(14,13,11,.55); display:grid; place-items:center; padding:20px; }
+#cv-gate .cg-card { position:relative; background:#fff; color:#0E0D0B; border-radius:18px; padding:26px 24px 20px; width:min(380px,100%); box-shadow:0 20px 60px rgba(0,0,0,.35); font-family:var(--font-display, sans-serif); }
+#cv-gate .cg-x { position:absolute; top:10px; right:12px; border:0; background:none; font-size:22px; line-height:1; color:#8A847D; cursor:pointer; padding:4px 8px; }
+#cv-gate .cg-title { font-size:20px; font-weight:700; margin-bottom:6px; }
+#cv-gate .cg-text { font-size:14px; color:#57534E; margin:0 0 14px; line-height:1.45; }
+#cv-gate label { display:block; font-size:12.5px; font-weight:600; color:#57534E; margin-bottom:10px; }
+#cv-gate input { display:block; width:100%; box-sizing:border-box; margin-top:4px; font:inherit; font-size:15px; font-weight:400; color:#0E0D0B; padding:9px 12px; border:1.5px solid #d8d3ca; border-radius:10px; outline:none; background:#fff; }
+#cv-gate input:focus { border-color:#F2541B; }
+#cv-gate .cg-note { font-size:12px; color:#8A847D; margin:2px 0 14px; }
+#cv-gate .cg-actions { display:flex; gap:10px; justify-content:flex-end; }
+#cv-gate .cg-actions button { font:inherit; font-size:14px; border-radius:100px; padding:9px 16px; cursor:pointer; border:1.5px solid #d8d3ca; background:#fff; color:#0E0D0B; }
+#cv-gate .cg-ok { background:#F2541B !important; border-color:#F2541B !important; color:#fff !important; font-weight:600; }
 </style>
 </head>
 <body>
@@ -3225,31 +3238,43 @@ function renderFooter() {
    CV — téléchargement + notification
    ============================================ */
 const CV_FILE = 'CV_Yvann_Junior_Zobo.pdf';
-const CV_NOTIFY_EMAIL = 'zoboyvannjr@gmail.com';
 
 function downloadCV() {
-  // 1) Téléchargement immédiat du CV
-  const a = document.createElement('a');
-  a.href = CV_FILE;
-  a.download = CV_FILE;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-
-  // 2) Notification par email (ouvre le client mail du visiteur, pré-rempli).
-  //    Ceci ne bloque pas le téléchargement : c'est juste un suivi.
-  //    Ne fonctionne que si le navigateur du visiteur a un client mail configuré.
-  const now = new Date().toLocaleString('fr-FR');
-  const subject = encodeURIComponent('📄 Quelqu\'un a téléchargé ton CV');
-  const body = encodeURIComponent(
-    `Ton CV vient d'être téléchargé depuis ton portfolio.\n\nDate : ${now}\nPage : ${location.href}\n\n(Message automatique envoyé par ton portfolio.)`
-  );
-  const mailLink = document.createElement('a');
-  mailLink.href = `mailto:${CV_NOTIFY_EMAIL}?subject=${subject}&body=${body}`;
-  mailLink.style.display = 'none';
-  document.body.appendChild(mailLink);
-  mailLink.click();
-  mailLink.remove();
+  document.getElementById('cv-gate')?.remove();
+  const box = document.createElement('div');
+  box.id = 'cv-gate';
+  box.innerHTML = `<form class="cg-card" autocomplete="on">
+      <button type="button" class="cg-x" aria-label="Fermer">×</button>
+      <div class="cg-title">Télécharger mon CV</div>
+      <p class="cg-text">Dites-moi qui vous êtes : c'est facultatif, mais ça m'aide à vous recontacter.</p>
+      <label>Nom<input name="name" maxlength="80" autocomplete="name"></label>
+      <label>Entreprise ou école<input name="org" maxlength="100" autocomplete="organization"></label>
+      <label>E-mail<input name="email" type="email" maxlength="120" autocomplete="email"></label>
+      <p class="cg-note">Ces informations ne sont transmises qu'à Yvann.</p>
+      <div class="cg-actions"><button type="button" class="cg-skip">Sans remplir</button><button type="submit" class="cg-ok">Télécharger</button></div>
+    </form>`;
+  document.body.appendChild(box);
+  const form = box.querySelector('form');
+  const close = () => box.remove();
+  box.querySelector('.cg-x').onclick = close;
+  box.addEventListener('click', e => { if (e.target === box) close(); });
+  box.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  setTimeout(() => form.elements.name.focus(), 30);
+  const go = (withInfo) => {
+    const info = withInfo ? Object.fromEntries(['name', 'org', 'email'].map(k => [k, form.elements[k].value.trim()])) : {};
+    try {
+      fetch('/api/cv-download', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(info), keepalive: true }).catch(() => {});
+    } catch (e) {}
+    const a = document.createElement('a');
+    a.href = CV_FILE;
+    a.download = CV_FILE;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    close();
+  };
+  box.querySelector('.cg-skip').onclick = () => go(false);
+  form.onsubmit = e => { e.preventDefault(); go(true); };
 }
 
 /* ============================================

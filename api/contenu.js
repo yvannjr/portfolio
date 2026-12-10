@@ -1,8 +1,8 @@
-// Contenu modifié dans le mode édition, enregistré dans Vercel Blob pour que tous les visiteurs le voient.
+// Contenu modifié dans le mode édition, enregistré dans Vercel Blob (store privé, accès par OIDC) pour que tous les visiteurs le voient.
 // GET  : renvoie le dernier contenu publié (ou null).
 // POST : { code, data } publie ; { code, reset: true } revient au contenu d'origine. Le code est vérifié ici.
 const crypto = require('crypto');
-const { put, list, del } = require('@vercel/blob');
+const { put, list, del, get } = require('@vercel/blob');
 
 const OWNER_HASH = '2fd34a374718cca0de95eb62b99d397ddb38ecd16019ca084e19ea3484bbdfcf';
 const PREFIX = 'portfolio/contenu-';
@@ -25,7 +25,7 @@ async function versions() {
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+  if (!process.env.BLOB_STORE_ID && !process.env.BLOB_READ_WRITE_TOKEN) {
     return res.status(503).json({ ok: false, error: 'stockage', message: 'Le stockage Vercel Blob n\'est pas encore relié au projet.' });
   }
 
@@ -33,11 +33,12 @@ module.exports = async (req, res) => {
     try {
       const [last] = await versions();
       if (!last) return res.status(200).json({ ok: true, data: null });
-      const r = await fetch(last.url, { cache: 'no-store' });
-      const saved = await r.json();
+      const { stream } = await get(last.pathname, { access: 'private', useCache: false });
+      const saved = JSON.parse(await new Response(stream).text());
       if (saved && saved.reset) return res.status(200).json({ ok: true, data: null });
       return res.status(200).json({ ok: true, data: saved.data, date: last.uploadedAt });
     } catch (e) {
+      console.error('lecture', e);
       return res.status(200).json({ ok: false, data: null });
     }
   }
@@ -61,8 +62,13 @@ module.exports = async (req, res) => {
   if (json.length > 4_000_000) return res.status(413).json({ ok: false, message: 'Contenu trop lourd (images ?).' });
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  await put(PREFIX + stamp + '.json', json, { access: 'public', contentType: 'application/json', addRandomSuffix: true });
-  const old = (await versions()).slice(KEEP).map(b => b.url);
+  try {
+    await put(PREFIX + stamp + '.json', json, { access: 'private', contentType: 'application/json', addRandomSuffix: true });
+  } catch (e) {
+    console.error('écriture', e);
+    return res.status(500).json({ ok: false, message: 'Le stockage a refusé l\'enregistrement.' });
+  }
+  const old = (await versions().catch(() => [])).slice(KEEP).map(b => b.url);
   if (old.length) await del(old).catch(() => {});
   return res.status(200).json({ ok: true });
 };

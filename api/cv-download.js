@@ -1,5 +1,5 @@
 // Notification (téléphone + e-mail) envoyée à Yvann quand quelqu'un télécharge son CV.
-// Notification via ntfy (variable NTFY_TOPIC), e-mail via FormSubmit (variable NOTIFY_EMAIL).
+// Notification via ntfy (variable NTFY_TOPIC) ; l'e-mail est envoyé par la page via FormSubmit (adresse : variable NOTIFY_EMAIL).
 // Le canal ntfy est secret : il vient de la variable d'environnement NTFY_TOPIC (réglée sur Vercel),
 // jamais du code, car ce dépôt est public.
 
@@ -73,28 +73,13 @@ module.exports = async (req, res) => {
     signal: AbortSignal.timeout(5000),
   }).then(r => r.ok) : Promise.resolve(false);
 
-  // 2) E-mail (FormSubmit, gratuit, sans compte ; la 1re fois, il faut confirmer l'adresse)
-  const to = process.env.NOTIFY_EMAIL;
-  const mail = to ? fetch(`https://formsubmit.co/ajax/${encodeURIComponent(to)}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      Origin: 'https://yvannzobo.vercel.app',
-      Referer: 'https://yvannzobo.vercel.app/',
-    },
-    body: JSON.stringify({ _subject: title, _template: 'table', _captcha: 'false', Notification: title, Détails: lines.join(' · ') }),
-    signal: AbortSignal.timeout(25000),
-  }).then(async r => {
-    const j = await r.json().catch(() => ({}));
-    return { ok: r.ok && String(j.success) === 'true', info: `${r.status} ${String(j.message || '').slice(0, 120)}` };
-  }) : Promise.resolve({ ok: false, info: 'adresse non configurée' });
-
-  const [p, m] = await Promise.allSettled([push, mail]);
+  // 2) E-mail : FormSubmit refuse les requêtes venant des serveurs Vercel (403). La fonction renvoie donc
+  //    l'adresse (réglée dans la variable NOTIFY_EMAIL) et le texte ; c'est la page qui envoie l'e-mail.
+  const to = process.env.NOTIFY_EMAIL || '';
+  const p = await push.catch(() => false);
   return res.status(200).json({
     ok: true,
-    push: p.value === true,
-    email: m.status === 'fulfilled' && m.value.ok === true,
-    emailInfo: m.status === 'fulfilled' ? m.value.info : String(m.reason && m.reason.name || 'erreur'),
+    push: p === true,
+    mail: to ? { to, subject: title, details: lines.join(' · ') } : null,
   });
 };

@@ -1,4 +1,5 @@
-// Notification envoyée à Yvann quand quelqu'un télécharge son CV.
+// Notification (téléphone + e-mail) envoyée à Yvann quand quelqu'un télécharge son CV.
+// L'e-mail part via ntfy vers l'adresse de la variable NOTIFY_EMAIL.
 // Le canal ntfy est secret : il vient de la variable d'environnement NTFY_TOPIC (réglée sur Vercel),
 // jamais du code, car ce dépôt est public.
 
@@ -48,7 +49,7 @@ module.exports = async (req, res) => {
   const date = new Date().toLocaleString('fr-FR', { timeZone: 'Africa/Abidjan' });
 
   const lines = [
-    `Qui : ${name || 'anonyme (formulaire non rempli)'}`,
+    name && `Qui : ${name}`,
     org && `Entreprise / école : ${org}`,
     email && `E-mail : ${email}`,
     `Lieu approximatif : ${[city, country].filter(Boolean).join(', ') || 'inconnu'}`,
@@ -66,6 +67,7 @@ module.exports = async (req, res) => {
         message: lines.join('\n'),
         tags: ['page_facing_up'],
         priority: 4,
+        ...(process.env.NOTIFY_EMAIL ? { email: process.env.NOTIFY_EMAIL } : {}),
         ...(email ? { actions: [{ action: 'view', label: 'Répondre', url: `mailto:${email}` }] } : {}),
       }),
       signal: AbortSignal.timeout(5000),

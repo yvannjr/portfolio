@@ -84,7 +84,7 @@ module.exports = async (req, res) => {
       Referer: 'https://yvannzobo.vercel.app/',
     },
     body: JSON.stringify({ _subject: title, _template: 'table', _captcha: 'false', Notification: title, Détails: lines.join(' · ') }),
-    signal: AbortSignal.timeout(6000),
+    signal: AbortSignal.timeout(25000),
   }).then(r => r.ok) : Promise.resolve(false);
 
   const [p, m] = await Promise.allSettled([push, mail]);

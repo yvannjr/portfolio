@@ -85,8 +85,16 @@ module.exports = async (req, res) => {
     },
     body: JSON.stringify({ _subject: title, _template: 'table', _captcha: 'false', Notification: title, Détails: lines.join(' · ') }),
     signal: AbortSignal.timeout(25000),
-  }).then(r => r.ok) : Promise.resolve(false);
+  }).then(async r => {
+    const j = await r.json().catch(() => ({}));
+    return { ok: r.ok && String(j.success) === 'true', info: `${r.status} ${String(j.message || '').slice(0, 120)}` };
+  }) : Promise.resolve({ ok: false, info: 'adresse non configurée' });
 
   const [p, m] = await Promise.allSettled([push, mail]);
-  return res.status(200).json({ ok: true, push: p.value === true, email: m.value === true });
+  return res.status(200).json({
+    ok: true,
+    push: p.value === true,
+    email: m.status === 'fulfilled' && m.value.ok === true,
+    emailInfo: m.status === 'fulfilled' ? m.value.info : String(m.reason && m.reason.name || 'erreur'),
+  });
 };

@@ -1,5 +1,4 @@
-// Notification (téléphone + e-mail) envoyée à Yvann quand quelqu'un télécharge son CV.
-// Notification via ntfy (variable NTFY_TOPIC) ; l'e-mail est envoyé par la page via FormSubmit (adresse : variable NOTIFY_EMAIL).
+// Notification sur le téléphone de Yvann (application ntfy) quand quelqu'un télécharge son CV.
 // Le canal ntfy est secret : il vient de la variable d'environnement NTFY_TOPIC (réglée sur Vercel),
 // jamais du code, car ce dépôt est public.
 
@@ -41,6 +40,9 @@ module.exports = async (req, res) => {
   const org = clean(body.org, 100);
   const rawEmail = clean(body.email, 120);
   const email = /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(rawEmail) ? rawEmail : '';
+  let from = '';
+  try { const u = new URL(clean(body.ref, 300)); if (/^https?:$/.test(u.protocol)) from = u.hostname.replace(/^www\./, ''); } catch { /* lien direct */ }
+  const lang = clean(body.lang, 20);
   const city = clean(header(req, 'x-vercel-ip-city'), 60);
   const country = clean(header(req, 'x-vercel-ip-country'), 4);
   const ua = String(req.headers['user-agent'] || '');
@@ -52,7 +54,8 @@ module.exports = async (req, res) => {
     org && `Entreprise / école : ${org}`,
     email && `E-mail : ${email}`,
     `Lieu approximatif : ${[city, country].filter(Boolean).join(', ') || 'inconnu'}`,
-    `Appareil : ${device}`,
+    `Appareil : ${device}${lang ? ` · langue ${lang}` : ''}`,
+    `Arrivé depuis : ${from || 'lien direct ou favori'}`,
     `Date : ${date}`,
   ].filter(Boolean);
 
@@ -73,13 +76,6 @@ module.exports = async (req, res) => {
     signal: AbortSignal.timeout(5000),
   }).then(r => r.ok) : Promise.resolve(false);
 
-  // 2) E-mail : FormSubmit refuse les requêtes venant des serveurs Vercel (403). La fonction renvoie donc
-  //    l'adresse (réglée dans la variable NOTIFY_EMAIL) et le texte ; c'est la page qui envoie l'e-mail.
-  const to = process.env.NOTIFY_EMAIL || '';
   const p = await push.catch(() => false);
-  return res.status(200).json({
-    ok: true,
-    push: p === true,
-    mail: to ? { to, subject: title, details: lines.join(' · ') } : null,
-  });
+  return res.status(200).json({ ok: true, push: p === true });
 };

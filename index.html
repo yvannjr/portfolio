@@ -3228,19 +3228,11 @@ const CV_FILE = 'CV_Yvann_Junior_Zobo.pdf';
 
 function downloadCV() {
   // Prévient Yvann (notification + e-mail) sans rien demander au visiteur
-  // 1) notification sur le téléphone (côté serveur) ; 2) e-mail envoyé depuis la page via FormSubmit
+  // Notification sur le téléphone de Yvann (lieu, appareil, page d'où vient le visiteur)
   try {
-    fetch('/api/cv-download', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', keepalive: true })
-      .then(r => r.json())
-      .then(j => {
-        if (!j || !j.mail || !j.mail.to) return;
-        return fetch('https://formsubmit.co/ajax/' + encodeURIComponent(j.mail.to), {
-          method: 'POST', keepalive: true,
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({ _subject: j.mail.subject, _template: 'table', _captcha: 'false', Notification: j.mail.subject, 'Détails': j.mail.details }),
-        });
-      })
-      .catch(() => {});
+    const ref = document.referrer && !document.referrer.includes(location.host) ? document.referrer : '';
+    fetch('/api/cv-download', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+      body: JSON.stringify({ ref, lang: navigator.language || '' }) }).catch(() => {});
   } catch (e) {}
   const a = document.createElement('a');
   a.href = CV_FILE;

@@ -2459,6 +2459,7 @@ html.dark footer { background: #05070D; }
     <button class="ep-tab" data-tab="projects" onclick="epTab('projects')">Projets</button>
     <button class="ep-tab" data-tab="parcours" onclick="epTab('parcours')">Parcours</button>
     <button class="ep-tab" data-tab="recommandations" onclick="epTab('recommandations')">Recommandations</button>
+    <button class="ep-tab" data-tab="quete" onclick="epTab('quete')">Quête</button>
   </div>
 
   <!-- ── TAB IDENTITÉ ─────────────────────── -->
@@ -2539,9 +2540,22 @@ html.dark footer { background: #05070D; }
     <button class="ep-add-card-btn" onclick="epAddRecommendation()">＋ Ajouter une recommandation</button>
   </div>
 
+  <!-- ── TAB QUÊTE (roadmap) ─────────────── -->
+  <div id="tab-quete" class="edit-tab-content">
+    <div class="edit-section-title">Quête principale · Roadmap</div>
+    <p style="font-family:var(--font-mono);font-size:11px;color:var(--text3);margin-bottom:14px;line-height:1.6;">
+      Le texte d'explication s'affiche sous le titre « Roadmap Data Scientist ». Pour chaque étape, change le nom, l'explication
+      (visible quand on clique sur l'étape) et l'état : « Acquis », « En cours » (le héros s'y place) ou « À venir ».
+    </p>
+    <label class="ep-label">Explication de la quête</label>
+    <textarea class="ep-input" id="edit-quest-subtitle" rows="4"></textarea>
+    <div id="ep-quest-list" style="margin-top:14px;"></div>
+  </div>
+
   <!-- Footer du panel -->
   <div style="margin-top:24px;padding-top:16px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
-    <button class="save-btn" onclick="epSave()">💾 Sauvegarder les modifications</button>
+    <button class="save-btn" onclick="epSave()">💾 Publier les modifications</button>
+    <p id="ep-save-msg" style="font-family:var(--font-mono);font-size:11px;color:var(--text3);line-height:1.6;margin:0;">Publier met le site à jour pour tous les visiteurs, sur tous les appareils.</p>
     <button class="ep-add-card-btn" style="border-style:dashed;color:var(--accent3);border-color:rgba(255,107,107,0.25);" onclick="epReset()">↺ Réinitialiser toutes les données</button>
   </div>
 </div>
@@ -2832,7 +2846,7 @@ html.dark footer { background: #05070D; }
   <div class="reveal">
     <div class="section-label">Quête principale</div>
     <h2 class="section-title">Roadmap <em>Data Scientist</em></h2>
-    <p class="section-subtitle">Chaque compétence ajoutée, chaque projet complété fait avancer ton héros. Tu n'es pas juste un étudiant — tu es en pleine quête.</p>
+    <p class="section-subtitle" id="quest-subtitle">Chaque compétence ajoutée, chaque projet complété fait avancer ton héros. Tu n'es pas juste un étudiant — tu es en pleine quête.</p>
   </div>
 
   <!-- XP bar -->
@@ -2954,12 +2968,12 @@ const defaultData = {
       links: [{ label: "Démo", type: "primary", url: "/projets/seismodetect/" }, { label: "Code", type: "ghost", url: "https://github.com/yvannjr/portfolio/tree/main/projets/seismodetect" }]
     },
     {
-      name: "Classificateur d'émotions",
+      name: "Analyse de sentiments (BERT)",
       tag: "NLP · Deep Learning",
-      desc: "Modèle de classification de sentiments sur textes en français. Fine-tuning de BERT avec PyTorch, accuracy > 88% sur le dataset de test.",
+      desc: "Classification de textes en français (positif / négatif). Fine-tuning de DistilCamemBERT avec PyTorch sur les critiques Allociné : 92,7 % de précision sur le jeu de test, contre 94,3 % pour TF-IDF + régression logistique. Modèle quantifié (ONNX int8) qui tourne directement dans le navigateur.",
       theme: "violet",
       size: "span-7",
-      links: [{ label: "GitHub", type: "ghost" }]
+      links: [{ label: "Démo", type: "primary", url: "/projets/sentiments/" }, { label: "Code", type: "ghost", url: "https://github.com/yvannjr/portfolio/tree/main/projets/sentiments" }]
     },
     {
       name: "Prédicteur de prix immobiliers",
@@ -3046,7 +3060,18 @@ if (storedVersion !== DATA_VERSION) {
   localStorage.setItem('portfolio-version', DATA_VERSION);
 }
 
-let data = JSON.parse(localStorage.getItem('portfolio-data') || JSON.stringify(defaultData));
+localStorage.removeItem('portfolio-data'); // anciennes modifications restées dans un seul navigateur
+let data = JSON.parse(JSON.stringify(defaultData));
+let publishedQuest = null;
+// Contenu publié depuis le mode édition : chaque clé remplace celle d'origine
+const contenuPret = fetch('/api/contenu', { cache: 'no-store' }).then(r => r.json()).then(j => {
+  if (!j || !j.data) return;
+  const { quest, ...rest } = j.data;
+  Object.assign(data, rest);
+  publishedQuest = quest || null;
+  if (typeof applyQuest === 'function') applyQuest(publishedQuest);
+  if (typeof renderAll === 'function' && document.readyState !== 'loading') renderAll();
+}).catch(() => {});
 
 /* ============================================
    LOADER
@@ -3287,6 +3312,7 @@ function askOwnerCode(onOk) {
     if (Date.now() < until) { msg.textContent = `Trop d'essais. Réessaie dans ${Math.ceil((until - Date.now()) / 1000)} s.`; return; }
     if (await ownerHash(input.value.trim()) === OWNER_HASH) {
       sessionStorage.setItem('pf-owner', OWNER_HASH);
+      sessionStorage.setItem('pf-code', input.value.trim());
       localStorage.removeItem('pf-fails');
       close(); onOk();
       return;
@@ -3300,6 +3326,7 @@ function askOwnerCode(onOk) {
 }
 document.getElementById('edit-toggle').addEventListener('click', () => {
   if (document.getElementById('edit-panel').classList.contains('open')) { toggleEdit(); return; }
+  if (isOwner() && sessionStorage.getItem('pf-code')) { toggleEdit(); return; }
   askOwnerCode(toggleEdit);
 });
 
@@ -3327,6 +3354,7 @@ function epPopulate() {
   epRenderProjects();
   epRenderParcours();
   epRenderRecommendations();
+  epRenderQuest();
 }
 
 /* ══════════════════════════════════════════
@@ -3767,10 +3795,10 @@ const DEMOS = {
     links: [{label:"Ouvrir la démo",type:"primary",url:"/projets/seismodetect/"},{label:"Code source",type:"ghost",url:"https://github.com/yvannjr/portfolio/tree/main/projets/seismodetect"}],
     render: renderDemoSeismo
   },
-  "Classificateur d'émotions": {
-    techs: ["Python","PyTorch","Transformers","BERT","HuggingFace","pandas"],
-    stats: [{v:"88.4%",l:"Accuracy"},{v:"5",l:"Classes"},{v:"10k",l:"Exemples"}],
-    links: [{label:"GitHub",type:"primary",url:"https://github.com/"}],
+  "Analyse de sentiments (BERT)": {
+    techs: ["Python", "PyTorch", "Transformers", "CamemBERT", "ONNX", "scikit-learn"],
+    stats: [{v:"92,7 %",l:"Précision test"},{v:"92,6 %",l:"Score F1"},{v:"8 k",l:"Critiques d’entraînement"}],
+    links: [{label:"Ouvrir la démo",type:"primary",url:"/projets/sentiments/"},{label:"Code source",type:"ghost",url:"https://github.com/yvannjr/portfolio/tree/main/projets/sentiments"}],
     render: renderDemoEmotions
   },
   "Prédicteur de prix immobiliers": {
@@ -3923,18 +3951,15 @@ function renderDemoSeismo(el) {
 /* ── EMOTIONS demo ── */
 function renderDemoEmotions(el) {
   const emotions = [
-    {label:'😊 Joie',     val:88, color:'#F2541B'},
-    {label:'😢 Tristesse',val:12, color:'#0E0D0B'},
-    {label:'😡 Colère',   val: 5, color:'#ff6b6b'},
-    {label:'😨 Peur',     val: 8, color:'#ffb347'},
-    {label:'😮 Surprise', val:34, color:'#a8edff'},
+    {label:'Positif', val:91, color:'#F2541B'},
+    {label:'Négatif', val: 9, color:'#0E0D0B'},
   ];
   const phrases = [
     "J'adore ce projet, c'est incroyable !",
     "Ce film était vraiment décevant...",
-    "Je suis tellement nerveux pour demain.",
+    "Franchement déçu, la batterie ne tient pas.",
     "Quelle belle journée ensoleillée !",
-    "Je ne comprends pas cette erreur."
+    "Bof, rien de mémorable dans ce restaurant."
   ];
   let pi = 0;
   el.innerHTML = `
@@ -3958,7 +3983,7 @@ function renderDemoEmotions(el) {
   demoInterval = setInterval(() => {
     pi = (pi+1) % phrases.length;
     document.getElementById('demo-phrase').textContent = phrases[pi];
-    const newVals = emotions.map(e => Math.max(2, Math.round(e.val*(0.6+Math.random()*0.8))));
+    const pos = [91, 6, 18, 95, 22][pi]; const newVals = [pos, 100 - pos];
     renderBars(newVals);
   }, 2200);
 }
@@ -4207,12 +4232,30 @@ const RPG_RANKS = [
   {min:1540, rank:'SS',color:'gold'},
 ];
 
-let rpgState = JSON.parse(localStorage.getItem('rpg-state-v2') || 'null') || {
-  nodes: RPG_NODES.map(n => ({ id: n.id, status: n.status }))
-};
+localStorage.removeItem('rpg-state-v2');
+const QUEST_SUBTITLE_DEFAULT = document.getElementById('quest-subtitle')?.textContent || '';
+let rpgState = { nodes: RPG_NODES.map(n => ({ id: n.id, status: n.status })) };
 
+// Applique la quête publiée : explication, nom, texte et état de chaque étape
+function applyQuest(q) {
+  if (!q) return;
+  const sub = document.getElementById('quest-subtitle');
+  if (sub && q.subtitle) sub.textContent = q.subtitle;
+  (q.nodes || []).forEach(o => {
+    const n = RPG_NODES[o.id];
+    if (!n) return;
+    if (o.label) n.label = o.label;
+    if (o.desc) n.desc = o.desc;
+    if (['unlocked', 'current', 'locked'].includes(o.status)) n.status = o.status;
+  });
+  rpgState = { nodes: RPG_NODES.map(n => ({ id: n.id, status: n.status })) };
+  if (typeof rpgRender === 'function' && document.getElementById('rpg-map')) { rpgRender(); rpgUpdateHUD(); }
+}
+if (publishedQuest) applyQuest(publishedQuest);
+
+// Quand Yvann débloque une étape sur la carte, l'état est repris à la prochaine publication
 function rpgSaveState() {
-  localStorage.setItem('rpg-state-v2', JSON.stringify(rpgState));
+  rpgState.nodes.forEach(s => { if (RPG_NODES[s.id]) RPG_NODES[s.id].status = s.status; });
 }
 
 function rpgGetStatus(id) {
@@ -4516,6 +4559,7 @@ function rpgShowCelebration(emoji, title, msg) {
 
 // Auto-sync: when user saves skills/projects, update RPG progression
 function rpgAutoProgress() {
+  if (publishedQuest) return;
   const totalSkills = data.skills.reduce((s,c)=>s+c.items.length,0);
   const totalProjects = data.projects.length;
   // Unlock nodes 0-3 based on progress
@@ -5176,6 +5220,104 @@ function toggleTheme() {
   if (b) b.setAttribute('aria-label', dark ? 'Passer en mode clair' : 'Passer en mode sombre');
   if (window.circuitRefresh) circuitRefresh();
 }
+
+/* ── Onglet Quête du mode édition ── */
+function epRenderQuest() {
+  const sub = document.getElementById('edit-quest-subtitle');
+  if (!sub) return;
+  sub.value = document.getElementById('quest-subtitle')?.textContent.trim() || '';
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  document.getElementById('ep-quest-list').innerHTML = RPG_NODES.map(n => {
+    const st = rpgGetStatus(n.id);
+    return `<div class="ep-card" data-quest="${n.id}" style="border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px;">
+      <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:6px;">${n.icon} ÉTAPE ${n.id + 1} · ${esc(n.zone)} · ${n.xp} XP</div>
+      <label class="ep-label">Nom (retour à la ligne avec Entrée)</label>
+      <textarea class="ep-input" rows="2" data-k="label">${esc(n.label)}</textarea>
+      <label class="ep-label">Explication</label>
+      <textarea class="ep-input" rows="3" data-k="desc">${esc(n.desc)}</textarea>
+      <label class="ep-label">État</label>
+      <select class="ep-input" data-k="status">
+        <option value="unlocked"${st === 'unlocked' ? ' selected' : ''}>Acquis</option>
+        <option value="current"${st === 'current' ? ' selected' : ''}>En cours</option>
+        <option value="locked"${st === 'locked' ? ' selected' : ''}>À venir</option>
+      </select>
+    </div>`;
+  }).join('');
+}
+
+function epCollectQuest() {
+  const sub = document.getElementById('edit-quest-subtitle');
+  if (!sub || !document.querySelector('[data-quest]')) return publishedQuest;
+  const nodes = [...document.querySelectorAll('[data-quest]')].map(card => {
+    const get = k => card.querySelector(`[data-k="${k}"]`).value;
+    return { id: Number(card.dataset.quest), label: get('label').trim(), desc: get('desc').trim(), status: get('status') };
+  });
+  // Un seul « En cours » : le dernier choisi garde le héros, les autres passent en « Acquis »
+  const cur = nodes.filter(n => n.status === 'current');
+  cur.slice(0, -1).forEach(n => { n.status = 'unlocked'; });
+  return { subtitle: sub.value.trim() || QUEST_SUBTITLE_DEFAULT, nodes };
+}
+
+/* ── Publication sur le serveur ── */
+async function epPublish(payload) {
+  let code = sessionStorage.getItem('pf-code');
+  if (!code) {
+    await new Promise(ok => askOwnerCode(ok));
+    code = sessionStorage.getItem('pf-code');
+  }
+  const r = await fetch('/api/contenu', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, ...payload }) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) sessionStorage.removeItem('pf-code');
+  if (!r.ok || !j.ok) throw new Error(j.message || ('Erreur ' + r.status));
+}
+
+epSave = async function () {
+  const v = id => document.getElementById(id).value.trim();
+  data.name = v('edit-name') || data.name;
+  data.title = v('edit-title') || data.title;
+  data.slogan = v('edit-slogan') || data.slogan;
+  data.bio = v('edit-bio') || data.bio;
+  data.availability = v('edit-availability') || data.availability;
+  data.github = v('edit-github') || data.github;
+  data.linkedin = v('edit-linkedin') || data.linkedin;
+  data.email = v('edit-email') || data.email;
+  data.phone = v('edit-phone');
+  data.phone2 = v('edit-phone2');
+  const quest = epCollectQuest();
+
+  // Seules les parties modifiées sont publiées : le reste suit les mises à jour du site
+  const changed = {};
+  Object.keys(data).forEach(k => {
+    if (JSON.stringify(data[k]) !== JSON.stringify(defaultData[k])) changed[k] = data[k];
+  });
+  if (quest) changed.quest = quest;
+
+  const btn = document.querySelector('.save-btn'), msg = document.getElementById('ep-save-msg');
+  const orig = '💾 Publier les modifications';
+  btn.disabled = true; btn.textContent = 'Publication…';
+  try {
+    await epPublish({ data: changed });
+    publishedQuest = quest;
+    applyQuest(quest);
+    renderAll();
+    btn.textContent = '✅ En ligne pour tout le monde';
+    msg.textContent = 'Publié le ' + new Date().toLocaleString('fr-FR') + '. Les visiteurs voient la nouvelle version en rechargeant la page.';
+    msg.style.color = '';
+  } catch (e) {
+    btn.textContent = '⚠️ Non publié';
+    msg.textContent = e.message + ' Tes modifications sont encore dans le panneau : réessaie.';
+    msg.style.color = 'var(--accent3)';
+  }
+  btn.disabled = false;
+  setTimeout(() => { btn.textContent = orig; }, 3000);
+};
+
+epReset = async function () {
+  if (!confirm('Revenir au contenu d\'origine pour tous les visiteurs ? Tes modifications publiées seront retirées du site.')) return;
+  try { await epPublish({ reset: true }); location.reload(); }
+  catch (e) { alert('Échec : ' + e.message); }
+};
 </script>
 </body>
 </html>

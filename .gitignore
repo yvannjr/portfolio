@@ -3,3 +3,4 @@
 projets/*/entrainement/data/
 projets/*/entrainement/export_tmp/
 __pycache__/
+node_modules/

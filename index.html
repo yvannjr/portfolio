@@ -3652,6 +3652,16 @@ function epRenderRecommendations() {
         </div>
       </div>
 
+      <label class="ep-label">Photo (facultative)</label>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+        ${r.photo ? `<img src="${r.photo}" alt="Photo actuelle" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid var(--accent);">` : ''}
+        <label class="ep-btn" style="cursor:pointer;">📷 ${r.photo ? 'Changer la photo' : 'Ajouter une photo'}
+          <input type="file" accept="image/*" hidden onchange="epRecoPhoto(${i}, this)">
+        </label>
+        ${r.photo ? `<button type="button" class="ep-btn danger" onclick="epRecoPhotoRemove(${i})">× Retirer la photo</button>` : ''}
+        <span style="font-family:var(--font-mono);font-size:10px;color:var(--text3);flex-basis:100%;">La photo est recadrée en rond. Clique ensuite sur « Publier les modifications ».</span>
+      </div>
+
       <label class="ep-label">Texte de la recommandation</label>
       <textarea class="ep-input" rows="3"
         placeholder="Ce que cette personne dit de toi…"
@@ -5337,6 +5347,31 @@ function recoToggle(btn) {
   btn.textContent = folded ? 'Lire la lettre complète' : 'Réduire';
   btn.setAttribute('aria-expanded', String(!folded));
   if (folded) card.scrollIntoView({ block: 'nearest' });
+}
+
+/* Photo d'une recommandation : recadrée en carré et réduite avant d'être publiée */
+function epRecoPhoto(i, input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file), img = new Image();
+  img.onload = () => {
+    const side = Math.min(img.naturalWidth, img.naturalHeight), size = Math.min(320, side);
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, size, size);
+    // centré en largeur, plutôt vers le haut en hauteur (visage)
+    ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) * 0.2, side, side, 0, 0, size, size);
+    data.recommendations[i].photo = c.toDataURL('image/jpeg', 0.85);
+    URL.revokeObjectURL(url);
+    epRenderRecommendations();
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); alert('Cette image ne peut pas être lue. Essaie une photo JPG ou PNG.'); };
+  img.src = url;
+}
+function epRecoPhotoRemove(i) {
+  delete data.recommendations[i].photo;
+  epRenderRecommendations();
 }
 </script>
 </body>

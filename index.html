@@ -2428,6 +2428,9 @@ html.dark footer { background: #05070D; }
 .recommend-grid:has(> .recommend-card:only-child) { grid-template-columns:minmax(0, 820px); }
 .recommend-avatar.photo { width:68px; height:68px; flex:0 0 68px; border-radius:50%; overflow:hidden; padding:0; border:2px solid var(--accent); }
 .recommend-avatar.photo img { width:100%; height:100%; object-fit:cover; display:block; }
+
+.recommend-card .recommend-author { margin-bottom:18px; }
+.recommend-card .recommend-text { margin-bottom:0; }
 </style>
 </head>
 <body>
@@ -3230,8 +3233,6 @@ function renderRecommendations() {
   section.style.display = '';
   grid.innerHTML = recs.map(r => `
     <div class="recommend-card reveal">
-      <div class="recommend-quote">"</div>
-      <p class="recommend-text">${r.text}</p>
       <div class="recommend-author">
         ${r.photo
           ? `<div class="recommend-avatar photo"><img src="${r.photo}" alt="Photo de ${r.name}" width="68" height="68" loading="lazy"></div>`
@@ -3241,6 +3242,8 @@ function renderRecommendations() {
           <div class="recommend-role">${r.role}</div>
         </div>
       </div>
+      <div class="recommend-quote">"</div>
+      <p class="recommend-text">${r.text}</p>
     </div>
   `).join('');
 }

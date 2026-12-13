@@ -2423,6 +2423,11 @@ html.dark footer { background: #05070D; }
 
 .ep-tabs { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:3px; }
 .ep-tab { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; letter-spacing:.04em; padding:8px 6px; }
+
+.recommend-text { white-space:pre-line; }
+.recommend-grid:has(> .recommend-card:only-child) { grid-template-columns:minmax(0, 820px); }
+.recommend-avatar.photo { width:68px; height:68px; flex:0 0 68px; border-radius:50%; overflow:hidden; padding:0; border:2px solid var(--accent); }
+.recommend-avatar.photo img { width:100%; height:100%; object-fit:cover; display:block; }
 </style>
 </head>
 <body>
@@ -3046,13 +3051,7 @@ const defaultData = {
       desc: "Obtention du Baccalauréat. Spécialités Mathématiques et Sciences. Premier contact avec la programmation et naissance de la passion pour l'informatique et les maths appliquées."
     }
   ],
-  recommendations: [
-    {
-      text: "Exemple — remplace ce texte par une vraie recommandation (un professeur, un responsable CES-CI, un tuteur de stage...) depuis le panneau d'édition, onglet « Recommandations ».",
-      name: "Nom à renseigner",
-      role: "Rôle / Organisation"
-    }
-  ]
+  recommendations: [{"text": "Je soussigné, Paul KOUADIO, Président du Collectif des Étudiants Solidaires de Côte d’Ivoire (CES-CI), recommande vivement Monsieur ZOBO YVANN JUNIOR, étudiant en Licence 3 Informatique, spécialité Bases de données et Génie logiciel, à l’UFR Mathématiques et Informatique de l’Université Félix Houphouët-Boigny (UFHB).\n\nAyant eu l’occasion de le côtoyer dans le cadre du programme Compétences 360, porté par le CES-CI en collaboration avec ses partenaires, j’ai pu apprécier son engagement, son intérêt pour l’innovation technologique ainsi que sa volonté de mettre ses connaissances au service de projets concrets.\n\nSon intérêt pour des domaines tels que le développement logiciel, les bases de données, l’intelligence artificielle et les nouvelles technologies témoigne de sa curiosité intellectuelle et de son ambition de contribuer à la transformation numérique.\n\nAu-delà de ses compétences techniques, ZOBO YVANN JUNIOR se distingue par sa volonté d'apprendre, son esprit d'initiative et sa capacité à transformer les acquis théoriques en réalisations pratiques.\n\nConvaincu de son potentiel et de sa détermination à progresser, je recommande sa candidature auprès de toute organisation, entreprise ou institution souhaitant accueillir un jeune talent engagé dans le domaine du numérique.\n\nJe lui souhaite plein succès dans la poursuite de son parcours académique et professionnel.\n\nFait à Abidjan. SOLIDARITÉ POUR TOUS !", "name": "Paul KOUADIO", "role": "Président du Collectif des Étudiants Solidaires de Côte d’Ivoire (CES-CI)", "photo": "/recommandations/paul-kouadio.jpg"}]
 };
 
 // Version check — force refresh if data is outdated
@@ -3234,7 +3233,9 @@ function renderRecommendations() {
       <div class="recommend-quote">"</div>
       <p class="recommend-text">${r.text}</p>
       <div class="recommend-author">
-        <div class="recommend-avatar">${(r.name||'?').trim().charAt(0).toUpperCase()}</div>
+        ${r.photo
+          ? `<div class="recommend-avatar photo"><img src="${r.photo}" alt="Photo de ${r.name}" width="68" height="68" loading="lazy"></div>`
+          : `<div class="recommend-avatar">${(r.name||'?').trim().charAt(0).toUpperCase()}</div>`}
         <div>
           <div class="recommend-name">${r.name}</div>
           <div class="recommend-role">${r.role}</div>

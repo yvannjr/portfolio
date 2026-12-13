@@ -2431,6 +2431,10 @@ html.dark footer { background: #05070D; }
 
 .recommend-card .recommend-author { margin-bottom:18px; }
 .recommend-card .recommend-text { margin-bottom:0; }
+
+.recommend-text.folded { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; line-clamp:4; overflow:hidden; }
+.recommend-more { margin-top:14px; font:inherit; font-size:14px; font-weight:600; color:var(--accent); background:none; border:1.5px solid var(--accent); border-radius:100px; padding:8px 16px; cursor:pointer; }
+.recommend-more:hover { background:var(--accent); color:#fff; }
 </style>
 </head>
 <body>
@@ -3243,7 +3247,8 @@ function renderRecommendations() {
         </div>
       </div>
       <div class="recommend-quote">"</div>
-      <p class="recommend-text">${r.text}</p>
+      <p class="recommend-text${r.text.length > 320 ? ' folded' : ''}">${r.text}</p>
+      ${r.text.length > 320 ? `<button type="button" class="recommend-more" aria-expanded="false" onclick="recoToggle(this)">Lire la lettre complète</button>` : ''}
     </div>
   `).join('');
 }
@@ -5325,6 +5330,14 @@ epReset = async function () {
   try { await epPublish({ reset: true }); location.reload(); }
   catch (e) { alert('Échec : ' + e.message); }
 };
+
+function recoToggle(btn) {
+  const card = btn.closest('.recommend-card'), text = card.querySelector('.recommend-text');
+  const folded = text.classList.toggle('folded');
+  btn.textContent = folded ? 'Lire la lettre complète' : 'Réduire';
+  btn.setAttribute('aria-expanded', String(!folded));
+  if (folded) card.scrollIntoView({ block: 'nearest' });
+}
 </script>
 </body>
 </html>
